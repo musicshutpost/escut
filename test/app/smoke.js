@@ -16,11 +16,13 @@ const clip = path.join(temp, 'Clip one.mp4'), green = path.join(temp, 'green.mp4
 ff('-f', 'lavfi', '-i', 'color=c=black:s=640x360:r=30:d=6,geq=lum=\'40+30*floor(T)\':cb=128:cr=128', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '30', '-c:a', 'aac', clip);
 ff('-f', 'lavfi', '-i', 'color=c=0x00c853:s=640x360:r=30:d=4,drawbox=x=270:y=130:w=100:h=100:color=red:t=fill', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', green);
 ff('-f', 'lavfi', '-i', 'sine=f=880:d=5', tone);
+const voice = path.join(temp, 'voice.wav');
+ff('-f', 'lavfi', '-i', 'sine=f=300:d=20', '-ar', '48000', '-ac', '1', voice);
 ff('-f', 'lavfi', '-i', 'color=c=blue:s=800x800', '-frames:v', '1', photo);
 
 const env = { ...process.env, ESCUT_USER_DATA: path.join(temp, 'data') };
 delete env.NODE_OPTIONS;
-const launch = () => _electron.launch({ executablePath: electronPath, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '.'], env });
+const launch = () => _electron.launch({ executablePath: electronPath, args: ['--no-sandbox', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${voice}`, '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '.'], env });
 let app = await launch();
 const errors = [];
 const watch = page => { page.on('pageerror', e => errors.push(e.stack || e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); };
@@ -201,6 +203,44 @@ try {
   assert.equal((await result()).text, 1);
   await page.keyboard.press('Control+z');
   step('text button, toolbar settings and a programmed action');
+
+  // Voice recording, with a made-up microphone that hums at 300 Hz.
+  await run(() => { escut.select([]); escut.player.seek(1.5); });
+  const clipCount = await run(() => escut.state.p.clips.length), length = await run(() => escut.timeline.duration(escut.state.p));
+  await page.keyboard.press('r');
+  await page.waitForSelector('#rec-start:enabled');
+  await page.waitForFunction(() => new DOMMatrix(getComputedStyle(document.querySelector('#rec-level')).transform).a > 0.3);
+  assert.ok(await run(() => document.querySelector('#rec-device').options.length > 0));
+  await shot('11-recorder');
+  await page.click('#rec-start');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  assert.equal(await run(() => document.body.className), '', 'the countdown can be cancelled');
+  await page.click('#rec-start');
+  await page.waitForSelector('#rec-time:not([hidden])', { state: 'visible' });
+  await page.waitForTimeout(2500);
+  await shot('12-recording');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(n => escut.state.p.clips.length > n, clipCount);
+  const spoken = await run(() => { const c = escut.state.p.clips.find(x => x.id === escut.state.sel[0]), m = escut.state.p.media.find(x => x.id === c.mediaId); return { start: c.start, in: c.in, dur: c.dur, file: m.path, whole: m.dur, tracks: escut.state.p.tracks.find(t => t.id === c.track).kind }; });
+  console.log('  ', JSON.stringify(spoken));
+  assert.ok(spoken.start === 1.5 && spoken.tracks === 'audio' && spoken.dur > 2 && spoken.dur < 6 && spoken.in < 0.5 && Math.abs(spoken.in + spoken.dur - spoken.whole) < 0.01);
+  const heard = execFileSync('ffmpeg', ['-v', 'error', '-i', spoken.file, '-f', 's16le', '-']), pcm = new Int16Array(heard.buffer, heard.byteOffset, heard.length / 2);
+  let crossings = 0;
+  for (let i = 1; i < pcm.length; i++) if (pcm[i - 1] < 0 && pcm[i] >= 0) crossings++;
+  assert.ok(Math.abs(crossings / (pcm.length / 48000) - 300) < 12, `pitch ${crossings / (pcm.length / 48000)}`);
+  // Past the end of the project the recording goes on.
+  await run(() => escut.player.seek(1e6));
+  await page.click('#rec-start');
+  await page.waitForSelector('#rec-time:not([hidden])', { state: 'visible' });
+  await page.waitForTimeout(1200);
+  await page.click('#rec-start');
+  await page.waitForFunction(n => escut.state.p.clips.length > n + 1, clipCount);
+  assert.ok(await run(() => escut.timeline.duration(escut.state.p)) > length + 1);
+  await page.click('#rec-close');
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Control+z');
+  assert.equal(await run(() => escut.state.p.clips.length), clipCount);
+  step('voice recording');
 
   const target = path.join(out, 'export.mp4'), project = path.join(temp, 'My film.escut');
   await app.evaluate(({ dialog }, [video, saved]) => { dialog.showSaveDialog = async (w, o) => ({ canceled: false, filePath: o.title.startsWith('Export') ? video.replace('.mp4', `.${o.filters[0].extensions[0]}`) : saved }); }, [target, project]);

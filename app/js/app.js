@@ -10,6 +10,7 @@ import { begin, commit, edit, load, mediaChanged, redo, select, state, subscribe
 import { hooks } from './commands.js';
 import { handleKey, renderToolbar, run, updateToolbar } from './toolbar.js';
 import { LANGUAGES, MODELS, recognise, voiceClips } from './speech.js';
+import { isRecording, openRecorder, stop as stopRecording } from './recorder.js';
 import { buildTabs, renderLibrary, styleSample } from './library.js';
 import { renderInspector, updateInspector } from './inspector.js';
 import { buildStage, layoutStage, showTime, updateHandles } from './stage.js';
@@ -182,9 +183,9 @@ async function captionsDialog() {
     } finally { d.oncancel = null; }
   }
 }
-Object.assign(hooks, { exportDialog: () => exportDialog(), exportQuick: () => exportDialog(true), captionsDialog, save: () => file.save() });
+Object.assign(hooks, { exportDialog: () => exportDialog(), exportQuick: () => exportDialog(true), captionsDialog, recorder: openRecorder, save: () => file.save() });
 
-const KEYS = [['T', 'Add text'], ['Ctrl+Shift+E', 'Export in 1080p'], ['Space', 'Play or pause'], ['S', 'Split at the playhead'], ['Del', 'Delete'], ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+C / Ctrl+V', 'Copy / paste at the playhead'], ['Ctrl+D', 'Duplicate'], ['Drag on empty timeline', 'Select clips with a box; Shift adds to the selection'],
+const KEYS = [['T', 'Add text'], ['R', 'Record voice'], ['Ctrl+Shift+E', 'Export in 1080p'], ['Space', 'Play or pause'], ['S', 'Split at the playhead'], ['Del', 'Delete'], ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+C / Ctrl+V', 'Copy / paste at the playhead'], ['Ctrl+D', 'Duplicate'], ['Drag on empty timeline', 'Select clips with a box; Shift adds to the selection'],
   ['Left / Right', 'One frame; with Shift, one second'], ['Home / End', 'Start / end'], ['K', 'Add or remove a keyframe'], ['M', 'Add or remove a marker'], ['N', 'Snapping on or off'], ['+ / -', 'Zoom the timeline'], ['Shift+Z', 'Fit the timeline'], ['Ctrl+S / Ctrl+O', 'Save / open'], ['Ctrl+E', 'Export']];
 function help() {
   const d = $('help-dialog');
@@ -193,6 +194,7 @@ function help() {
 }
 
 addEventListener('keydown', e => {
+  if (isRecording()) { e.preventDefault(); if (['Space', 'Escape', 'Enter', 'KeyR'].includes(e.code)) stopRecording(); return; }
   if (document.querySelector('dialog[open]')) return;
   const typing = e.target.closest?.('textarea,select,input:not([type=range],[type=checkbox],[type=color])'), ctrl = e.ctrlKey || e.metaKey, k = e.code;
   if (ctrl && k === 'KeyS') { e.preventDefault(); e.target.blur?.(); return void file.save(e.shiftKey); }
@@ -201,7 +203,7 @@ addEventListener('keydown', e => {
   const step = e.shiftKey ? 1 : 1 / state.p.fps;
   const action = ctrl
     ? { KeyZ: e.shiftKey ? redo : undo, KeyY: redo, KeyC: A.copy, KeyV: () => A.paste(), KeyD: A.duplicate, KeyE: () => exportDialog(e.shiftKey), KeyO: file.open, KeyN: file.new, KeyA: () => select(state.p.clips.map(c => c.id)) }[k]
-    : { Space: () => player.toggle(), KeyS: A.split, Delete: A.remove, Backspace: A.remove, KeyK: A.toggleKeyframe, KeyM: A.toggleMarker, KeyT: () => run('text'), KeyN: () => $('snap').click(), KeyZ: e.shiftKey && fit,
+    : { Space: () => player.toggle(), KeyS: A.split, Delete: A.remove, Backspace: A.remove, KeyK: A.toggleKeyframe, KeyM: A.toggleMarker, KeyT: () => run('text'), KeyR: () => run('voice'), KeyN: () => $('snap').click(), KeyZ: e.shiftKey && fit,
       ArrowLeft: () => player.seek(player.time - step), ArrowRight: () => player.seek(player.time + step), Home: () => player.seek(0), End: () => player.seek(T.duration(state.p)),
       Equal: () => setZoom(view.zoom * 1.3), NumpadAdd: () => setZoom(view.zoom * 1.3), Minus: () => setZoom(view.zoom / 1.3), NumpadSubtract: () => setZoom(view.zoom / 1.3), Escape: () => select([]) }[k];
   if (!action || (e.target.type === 'range' && k.startsWith('Arrow'))) return;
@@ -210,7 +212,7 @@ addEventListener('keydown', e => {
 });
 
 let depth = 0;
-const hasFiles = e => e.dataTransfer?.types.includes('Files');
+const hasFiles = e => !isRecording() && e.dataTransfer?.types.includes('Files');
 addEventListener('dragenter', e => { if (hasFiles(e)) { depth++; $('drop').hidden = false; } });
 addEventListener('dragleave', e => { if (hasFiles(e) && --depth <= 0) { depth = 0; $('drop').hidden = true; } });
 addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });

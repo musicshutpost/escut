@@ -1,11 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 import { createReadStream, watch } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { extension, mediaExtensions, mediaKind, mimeFor, parseRange, resolveInside } from './paths.js';
+import { extension, mediaExtensions, mediaKind, mimeFor, parseRange, resolveInside, wavHeader } from './paths.js';
 import { Speech } from './speech.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -18,6 +18,7 @@ const PROJECT_EXT = 'escut';
 // dropped on the window, or listed in a project file the person opened.
 const media = new Map();
 const exportsOpen = new Map();
+const takesOpen = new Map();
 let win = null;
 let dirty = false;
 let projectPath = null;
@@ -231,6 +232,34 @@ const handlers = {
       await fs.rm(job.tmp, { force: true });
     }
   },
+  /** Voice recordings are the person's own files, so they go where they can be found, not into app data. */
+  async recordOpen(rate) {
+    if (!Number.isInteger(rate) || rate < 8000 || rate > 192000) throw new Error('Unsupported sample rate');
+    const dir = process.env.ESCUT_USER_DATA ? path.join(app.getPath('userData'), 'recordings') : path.join(app.getPath('documents'), 'ESCUT recordings');
+    await fs.mkdir(dir, { recursive: true });
+    const d = new Date(), two = n => String(n).padStart(2, '0');
+    const file = path.join(dir, `Voice ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}.wav`);
+    const handle = await fs.open(file, 'wx'), id = randomUUID();
+    await handle.write(wavHeader(rate, 0), 0, 44, 0);
+    takesOpen.set(id, { handle, file, rate, size: 0 });
+    return id;
+  },
+  async recordWrite(id, data) {
+    const take = takesOpen.get(id);
+    if (!take) throw new Error('Recording is closed');
+    await take.handle.write(data, 0, data.byteLength, 44 + take.size);
+    take.size += data.byteLength;
+  },
+  async recordClose(id, keep) {
+    const take = takesOpen.get(id);
+    if (!take) return null;
+    takesOpen.delete(id);
+    if (keep) await take.handle.write(wavHeader(take.rate, take.size), 0, 44, 0);
+    await take.handle.close();
+    if (keep) return describe(take.file);
+    await fs.rm(take.file, { force: true });
+    return null;
+  },
   async revealExport() {
     if (lastExport) shell.showItemInFolder(lastExport);
   },
@@ -272,8 +301,10 @@ function createWindow() {
   });
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.on('close', e => {
-    if (exportsOpen.size === 0) return;
-    const choice = dialog.showMessageBoxSync(win, { type: 'warning', message: 'An export is still running.', detail: 'Closing now cancels it.', buttons: ['Close anyway', 'Keep exporting'], defaultId: 1, cancelId: 1, noLink: true });
+    if (!exportsOpen.size && !takesOpen.size) return;
+    const text = exportsOpen.size ? { message: 'An export is still running.', detail: 'Closing now cancels it.', buttons: ['Close anyway', 'Keep exporting'] }
+      : { message: 'Your voice is being recorded.', detail: 'Closing now keeps the sound file, but does not add it to the project.', buttons: ['Close anyway', 'Keep recording'] };
+    const choice = dialog.showMessageBoxSync(win, { type: 'warning', ...text, defaultId: 1, cancelId: 1, noLink: true });
     if (choice === 1) e.preventDefault();
   });
   updateTitle();
@@ -285,7 +316,7 @@ function reloadOnChange() {
   let timer;
   const reload = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => exportsOpen.size ? reload() : win?.webContents.reload(), 3000);
+    timer = setTimeout(() => exportsOpen.size || takesOpen.size ? reload() : win?.webContents.reload(), 3000);
   };
   watch(appDir, { recursive: true }, reload);
 }
@@ -293,6 +324,10 @@ function reloadOnChange() {
 app.whenReady().then(() => {
   if (process.env.ESCUT_DEBUG) reloadOnChange();
   protocol.handle('app', handleRequest);
+  // The page may use the microphone for voice recording, and nothing else that needs permission.
+  const microphone = (url, kinds) => Boolean(url?.startsWith(ORIGIN)) && kinds.every(k => k === 'audio');
+  session.defaultSession.setPermissionRequestHandler((contents, permission, done, details) => done(permission === 'media' && microphone(details.requestingUrl, details.mediaTypes || ['unknown'])));
+  session.defaultSession.setPermissionCheckHandler((contents, permission, origin, details) => permission === 'media' && microphone(origin, [details.mediaType || 'unknown']));
   if (app.isPackaged) Menu.setApplicationMenu(null);
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
@@ -300,6 +335,7 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', async () => {
   speech.cancel();
+  for (const id of [...takesOpen.keys()]) await handlers.recordClose(id, true);
   for (const id of [...exportsOpen.keys()]) await handlers.exportClose(id, false);
   app.quit();
 });

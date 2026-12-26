@@ -44,6 +44,14 @@ export async function relink(m) {
   player.refresh();
 }
 
+/** Put a voice recording where the playhead was. `late` seconds at its start are the delay of the sound hardware. */
+export function addVoice(m, time, late) {
+  const clip = T.newClip({ mediaId: m.id, in: late, dur: m.dur - late });
+  edit(p => T.placeClip(p, clip, 'audio', time));
+  select([clip.id]);
+  player.seek(time);
+}
+
 export function removeMedia(id) {
   edit(p => { T.removeClips(p, p.clips.filter(c => c.mediaId === id).map(c => c.id)); });
   state.p.media = state.p.media.filter(m => m.id !== id);

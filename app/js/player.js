@@ -106,7 +106,7 @@ export class Player {
 
   /** Call after any edit. */
   refresh() {
-    this.time = Math.min(this.time, duration(this.getProject()));
+    if (!this.open) this.time = Math.min(this.time, duration(this.getProject()));
     if (this.playing) this.restart();
     this.sync();
     this.requestDraw();
@@ -118,13 +118,16 @@ export class Player {
     this.stopNodes();
     this.epoch = this.audio.currentTime + 0.03;
     this.from = this.time;
-    this.nodes = schedule(this.ctx, this.master, this.getProject(), this.time, this.epoch);
+    this.nodes = this.silent ? [] : schedule(this.ctx, this.master, this.getProject(), this.time, this.epoch);
   }
 
-  async play() {
+  /** `open` keeps going after the end of the project, for recording. `silent` plays the picture only. */
+  async play({ open = false, silent = false } = {}) {
     const total = duration(this.getProject());
-    if (this.playing || !total) return;
-    if (this.time >= total - 0.05) this.time = 0;
+    if (this.playing || !total && !open) return;
+    if (this.time >= total - 0.05 && !open) this.time = 0;
+    this.open = open;
+    this.silent = silent;
     await this.audio.resume();
     this.playing = true;
     this.restart();
@@ -135,7 +138,7 @@ export class Player {
 
   pause() {
     if (!this.playing) return;
-    this.playing = false;
+    this.playing = this.open = this.silent = false;
     this.stopNodes();
     this.sync();
     this.requestDraw();
@@ -148,7 +151,7 @@ export class Player {
     if (!this.playing) return;
     const total = duration(this.getProject());
     this.time = Math.max(this.time, this.from + this.ctx.currentTime - this.epoch);
-    if (this.time >= total) { this.time = total; this.pause(); this.onTime(this.time); return; }
+    if (this.time >= total && !this.open) { this.time = total; this.pause(); this.onTime(this.time); return; }
     this.sync();
     this.draw();
     this.onTime(this.time);

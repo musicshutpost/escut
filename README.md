@@ -16,6 +16,7 @@ The app is not code-signed yet, so Windows SmartScreen may warn you the first ti
 - **Picture**: move, scale and rotate in the preview, keyframes, freeze frame, speed from 0.1× to 8×
 - **Color**: 11 looks, 10 adjustment sliders, green screen removal
 - **Text**: 15 title and caption styles, 9 fonts with Latin and Cyrillic, outline, box, shadow, sing-along highlighting
+- **Voice recording**: record over the playing picture, with a countdown, a level meter, noise reduction and a choice of microphone
 - **Automatic captions**: choose the spoken language, and speech in your clips becomes timed captions. Runs on your computer; Russian and 24 other European languages
 - **Caption styles**: the spoken word changes color, grows or gets a box exactly in time with the voice, words appear one by one, and key words get their own color. Corrected words keep their timing
 - **More captions**: split a script into timed captions, or import SRT and VTT files
@@ -25,7 +26,7 @@ The app is not code-signed yet, so Windows SmartScreen may warn you the first ti
 - **Export**: one-click 1080p, or H.264 MP4 with AAC sound, 720p to 4K, 24 to 60 fps
 - **Formats**: 16:9, 9:16, 1:1, 4:5, 4:3 and 21:9
 
-Not there yet: reverse playback, voice recording, and pitch correction when the speed changes.
+Not there yet: reverse playback and pitch correction when the speed changes.
 
 ## Shortcuts
 
@@ -36,7 +37,7 @@ Not there yet: reverse playback, voice recording, and pitch correction when the 
 | Del | Delete |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Left, Right | One frame back or forward (Shift: one second) |
-| T | Add text |
+| T, R | Add text, record voice |
 | K, M | Keyframe, marker |
 | Drag over empty timeline | Select clips with a box (Shift adds to the selection) |
 | Ctrl+wheel | Zoom the timeline |
@@ -49,6 +50,7 @@ Press **?** in the app for the full list.
 - Projects (`.escut`) store links to your media, not copies. If you move a file, click it in the Media tab to locate it again.
 - Work is saved automatically and comes back when you reopen the app.
 - Sound is decoded into memory, roughly 23 MB per minute of stereo. Sources longer than about an hour need a lot of RAM.
+- Voice recordings are WAV files in `Documents\ESCUT recordings`, about 6 MB per minute.
 - The first automatic captions download a speech model from GitHub: 170 MB for Russian, 490 MB for the other languages. After that they work offline, and your sound is never sent anywhere.
 - Which video formats open depends on the decoders in Electron and Windows. H.264, VP9 and AV1 work everywhere; H.265 needs hardware support.
 

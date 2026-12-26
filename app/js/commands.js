@@ -8,7 +8,7 @@ import { showPage } from './inspector.js';
 import { $ } from './dom.js';
 
 /** Dialogs live in app.js; it fills these in. */
-export const hooks = { exportQuick() {}, exportDialog() {}, captionsDialog() {}, save() {} };
+export const hooks = { exportQuick() {}, exportDialog() {}, captionsDialog() {}, recorder() {}, save() {} };
 
 function addText() {
   A.addText(TEXT_STYLES[0]);
@@ -29,6 +29,7 @@ export const COMMANDS = [
   { id: 'keyframe', icon: 'diamond', name: 'Keyframe', key: 'K', run: A.toggleKeyframe, step: true },
   { id: 'marker', icon: 'marker', name: 'Marker', key: 'M', run: A.toggleMarker, step: true },
   { id: 'text', icon: 'text', name: 'Add text', key: 'T', run: addText },
+  { id: 'voice', icon: 'mic', name: 'Record voice', key: 'R', run: () => hooks.recorder() },
   { id: 'captions', icon: 'captions', name: 'Auto captions', run: () => hooks.captionsDialog() },
   { id: 'export1080', icon: 'export', label: '1080p', name: 'Export 1080p', key: 'Ctrl+Shift+E', run: () => hooks.exportQuick() },
   { id: 'export', icon: 'export', name: 'Export with options', key: 'Ctrl+E', run: () => hooks.exportDialog() },

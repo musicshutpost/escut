@@ -78,6 +78,7 @@ const panels = {
     h('div.cards', null, SCENES.map(s => draggable(h('button.card', { title: 'Click to add at the playhead', onclick: () => A.addMedia(s.id) }, sample(192, 120, (g, W, H) => s.draw(g, W, H, 1.4)), h('span', null, s.name)), s.id)))
   ],
   audio: () => [
+    h('button.soft', { id: 'record-voice', style: { width: '100%', marginBottom: '8px' }, onclick: () => hooks.recorder() }, icon('mic'), 'Record voice'),
     h('button.primary', { style: { width: '100%', marginBottom: '12px' }, onclick: A.pickFiles }, icon('plus'), 'Import audio'),
     h('h2', null, 'Music'), ...SOUNDS.filter(s => s.kind === 'Music').map(soundRow),
     h('h2', null, 'Sound effects'), ...SOUNDS.filter(s => s.kind === 'Effect').map(soundRow),

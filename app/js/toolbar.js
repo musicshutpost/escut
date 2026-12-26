@@ -5,7 +5,7 @@ import { uid } from './timeline.js';
 import { state } from './store.js';
 
 const STORE = 'escut.toolbar';
-const START = ['split', 'delete', 'duplicate', 'freeze', 'detach', 'keyframe', 'marker', 'text', 'captions', 'export1080'];
+const START = ['split', 'delete', 'duplicate', 'freeze', 'detach', 'keyframe', 'marker', 'text', 'voice', 'captions', 'export1080'];
 export const bar = read();
 
 function read() {
