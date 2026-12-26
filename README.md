@@ -1,0 +1,83 @@
+# ESCUT
+
+A free, open source video editor for Windows. No account, no watermark, no uploads: your files stay on your computer.
+
+![ESCUT with its sample project open](docs/screenshot.png)
+
+## Download
+
+Get the installer or the portable zip from [Releases](https://github.com/musicshutpost/escut/releases). Windows 10 or later, 64-bit.
+
+The app is not code-signed yet, so Windows SmartScreen may warn you the first time. Choose **More info**, then **Run anyway**, or build it yourself from source.
+
+## What it does
+
+- **Timeline**: a main track that closes its own gaps, any number of layers and audio tracks, split, trim, snapping, markers, copy and paste, undo
+- **Picture**: move, scale and rotate in the preview, keyframes, freeze frame, speed from 0.1× to 8×
+- **Color**: 11 looks, 10 adjustment sliders, green screen removal
+- **Text**: 10 title styles, 9 fonts with Latin and Cyrillic, outline, box, shadow, sing-along highlighting
+- **Captions**: split a script into timed captions, or import SRT and VTT files
+- **Motion**: 12 transitions, 12 effects, entrance and exit animations, 14 shapes
+- **Sound**: waveforms, volume, fades, detached audio, built-in music and sound effects you can publish freely
+- **Export**: H.264 MP4 with AAC sound, 720p to 4K, 24 to 60 fps
+- **Formats**: 16:9, 9:16, 1:1, 4:5, 4:3 and 21:9
+
+Not there yet: automatic speech captions, reverse playback, voice recording, and pitch correction when the speed changes.
+
+## Shortcuts
+
+| Key | Action |
+| --- | --- |
+| Space | Play or pause |
+| S | Split at the playhead |
+| Del | Delete |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Left, Right | One frame back or forward (Shift: one second) |
+| K, M | Keyframe, marker |
+| Ctrl+wheel | Zoom the timeline |
+| Ctrl+E | Export |
+
+Press **?** in the app for the full list.
+
+## Good to know
+
+- Projects (`.escut`) store links to your media, not copies. If you move a file, click it in the Media tab to locate it again.
+- Work is saved automatically and comes back when you reopen the app.
+- Sound is decoded into memory, roughly 23 MB per minute of stereo. Sources longer than about an hour need a lot of RAM.
+- Which video formats open depends on the decoders in Electron and Windows. H.264, VP9 and AV1 work everywhere; H.265 needs hardware support.
+
+## Build from source
+
+You need [Node.js](https://nodejs.org) 22.12 or later.
+
+```
+git clone https://github.com/musicshutpost/escut
+cd escut
+npm install
+npm start
+```
+
+`npm run dist` builds the installer and the portable zip into `dist/` (run it on Windows).
+
+`npm test` runs the unit tests. `npm run test:app` starts the real app, edits a project, exports it and checks the resulting file; it needs `ffmpeg` and `ffprobe` on your PATH.
+
+## How the code is organised
+
+| Path | What is there |
+| --- | --- |
+| `electron/` | Window, file access, project files, writing exports to disk |
+| `app/js/timeline.js` | Editing rules, with no interface code; covered by unit tests |
+| `app/js/render.js`, `fx.js` | Draws a frame; used by both the preview and the export |
+| `app/js/mixer.js` | Schedules sound; used by both the preview and the export |
+| `app/js/player.js`, `exporter.js` | Live playback, and frame-by-frame export |
+| `app/js/presets.js` | Looks, effects, transitions, title styles and shapes. A good first place to contribute |
+
+There is no bundler or build step: the app runs the source files as they are.
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `npm test` before you send a change.
+
+## License
+
+[MIT](LICENSE). Bundled components are listed in [THIRD_PARTY.md](THIRD_PARTY.md).

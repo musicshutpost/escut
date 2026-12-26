@@ -1,0 +1,80 @@
+{
+  "name": "escut",
+  "productName": "ESCUT",
+  "version": "0.1.0",
+  "description": "A free, open source video editor for Windows. Cut clips, add titles, effects and music, and export MP4 without an account or a watermark.",
+  "main": "electron/main.js",
+  "type": "module",
+  "license": "MIT",
+  "author": "ESCUT contributors",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/unit/*.test.js",
+    "test:app": "node test/app/smoke.js",
+    "dist": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "@fontsource/caveat": "^6.0.0",
+    "@fontsource/golos-text": "^6.0.0",
+    "@fontsource/oswald": "^6.0.0",
+    "@fontsource/pacifico": "^6.0.0",
+    "@fontsource/playfair-display": "^6.0.0",
+    "@fontsource/press-start-2p": "^6.0.0",
+    "@fontsource/rubik": "^6.0.0",
+    "@fontsource/russo-one": "^6.0.0",
+    "@fontsource/unbounded": "^6.0.0",
+    "@mediabunny/aac-encoder": "^1.66.5",
+    "mediabunny": "^1.66.5"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "homepage": "https://github.com/musicshutpost/escut",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/musicshutpost/escut.git"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "build": {
+    "appId": "io.github.musicshutpost.escut",
+    "productName": "ESCUT",
+    "files": [
+      "app/**",
+      "electron/**",
+      "LICENSE",
+      "THIRD_PARTY.md",
+      "!node_modules/mediabunny/src",
+      "!node_modules/mediabunny/dist/modules",
+      "!node_modules/mediabunny/dist/bundles/*.cjs",
+      "!node_modules/mediabunny/dist/bundles/mediabunny.mjs",
+      "!node_modules/mediabunny/dist/*.d.ts",
+      "!node_modules/@mediabunny/aac-encoder/src",
+      "!node_modules/@mediabunny/aac-encoder/dist/modules",
+      "!node_modules/@mediabunny/aac-encoder/dist/bundles/*.js",
+      "!node_modules/@mediabunny/aac-encoder/dist/bundles/mediabunny-aac-encoder.mjs",
+      "!node_modules/@fontsource/*/files/*.woff",
+      "!node_modules/@types"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "ESCUT-Setup-${version}.${ext}"
+    },
+    "artifactName": "ESCUT-${version}-portable.${ext}"
+  }
+}

@@ -1,0 +1,173 @@
+// Starts the real app, edits a project, exports it and checks the file. Needs ffmpeg and ffprobe on PATH.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { _electron } from 'playwright-core';
+import electronPath from 'electron';
+
+const out = path.resolve('test/output');
+fs.mkdirSync(out, { recursive: true });
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'escut-'));
+const ff = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a]);
+const clip = path.join(temp, 'Clip one.mp4'), green = path.join(temp, 'green.mp4'), tone = path.join(temp, 'tone.mp3'), photo = path.join(temp, 'photo.png');
+// Each second of the clip has its own brightness, so a wrong frame is easy to notice.
+ff('-f', 'lavfi', '-i', 'color=c=black:s=640x360:r=30:d=6,geq=lum=\'40+30*floor(T)\':cb=128:cr=128', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '30', '-c:a', 'aac', clip);
+ff('-f', 'lavfi', '-i', 'color=c=0x00c853:s=640x360:r=30:d=4,drawbox=x=270:y=130:w=100:h=100:color=red:t=fill', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', green);
+ff('-f', 'lavfi', '-i', 'sine=f=880:d=5', tone);
+ff('-f', 'lavfi', '-i', 'color=c=blue:s=800x800', '-frames:v', '1', photo);
+
+const env = { ...process.env, ESCUT_USER_DATA: path.join(temp, 'data') };
+delete env.NODE_OPTIONS;
+const launch = () => _electron.launch({ executablePath: electronPath, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '.'], env });
+let app = await launch();
+const errors = [];
+const watch = page => { page.on('pageerror', e => errors.push(e.stack || e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); };
+let page = await app.firstWindow();
+watch(page);
+const ready = () => page.waitForSelector('html[data-ready=true]', { timeout: 60000 });
+const shot = name => page.screenshot({ path: path.join(out, `${name}.png`) });
+const run = (fn, arg) => page.evaluate(fn, arg);
+const step = name => console.log('ok', name);
+
+try {
+  await ready();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await run(() => escut.player.seek(1.8));
+  await page.waitForTimeout(500);
+  await shot('1-sample');
+  step('sample project opens');
+
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(1500);
+  const played = await run(() => escut.player.time);
+  await page.keyboard.press('Space');
+  assert.ok(played > 2.2, `playback moved to ${played}`);
+  step('playback runs');
+
+  for (const tab of ['audio', 'text', 'captions', 'shapes', 'effects', 'transitions', 'media']) { await page.click(`#tab-${tab}`); await page.waitForTimeout(150); if (tab !== 'media') await shot(`tab-${tab}`); }
+  step('every library tab opens');
+
+  // Real project: import, cut, layer, effects.
+  const ids = await run(async files => {
+    const p = escut.state.p;
+    escut.edit(q => { q.clips = []; escut.timeline.layout(q); });
+    const added = await escut.actions.importFiles(await desktop.registerPaths(files));
+    return { ids: added.map(m => m.id), media: p.media.map(m => [m.name, m.w, m.h, m.dur]) };
+  }, [clip, green, tone, photo]);
+  assert.equal(ids.ids.length, 4);
+  await run(async ([video, key, audio, image]) => {
+    const A = escut.actions, T = escut.timeline, s = escut.state;
+    await A.addMedia(video);
+    escut.player.seek(2); A.split();
+    escut.player.seek(4); A.split();
+    escut.select([T.mainClips(s.p)[1].id]); A.remove();       // keeps seconds 0-2 and 4-6
+    await A.addMedia(image, { time: 99 });                               // 4 s still at the end
+    A.setTransition(T.mainClips(s.p)[1], 'dissolve', 1);
+    await A.addMedia(key, { time: 0, track: 'new' });
+    escut.edit(() => { Object.assign(escut.timeline.findClip(s.p, s.sel[0]), { dur: 1.5, scale: 1, key: { on: true, color: '#00c853', tolerance: 0.35, softness: 0.2 } }); });
+    await A.addMedia(audio, { time: 1 });
+    escut.edit(p => { for (const c of p.clips) if (c.mediaId === audio) c.volume = 0.5; });
+  }, ids.ids);
+  const total = await run(() => escut.timeline.duration(escut.state.p));
+  assert.ok(Math.abs(total - 7) < 0.05, `duration ${total}`);
+  const pixel = (t, x, y) => run(async ([time, px, py]) => {
+    const { player } = escut;
+    player.seek(time);
+    await new Promise(r => setTimeout(r, 700));
+    player.draw();
+    return [...player.g.getImageData(px * player.canvas.width, py * player.canvas.height, 1, 1).data].slice(0, 3);
+  }, [t, x, y]);
+  const preview = { first: await pixel(0.5, 0.1, 0.1), keyed: await pixel(0.5, 0.5, 0.5), afterCut: await pixel(2.5, 0.1, 0.1), still: await pixel(6, 0.5, 0.5) };
+  console.log('   preview', JSON.stringify(preview));
+  assert.ok(preview.afterCut[0] > preview.first[0] + 80, 'the cut skips the removed seconds');
+  assert.ok(preview.keyed[0] > 150 && preview.keyed[1] < 90, 'the keyed clip keeps its red box');
+  assert.ok(preview.first[1] - preview.first[0] < 12, 'the green screen is gone');
+  await run(() => { escut.select([escut.state.p.clips.find(c => c.key).id]); escut.player.seek(0.5); });
+  await page.waitForTimeout(400);
+  await shot('2-edit');
+  step('import, split, delete, transition and cutout');
+
+  // Pointer work on the timeline and on the picture.
+  const before = await run(() => escut.timeline.mainClips(escut.state.p)[0].dur);
+  const first = await run(() => escut.timeline.mainClips(escut.state.p)[0].id);
+  const edge = await page.locator(`.clip[data-id="${first}"] b`).last().boundingBox();
+  await page.mouse.move(edge.x + 4, edge.y + 8); await page.mouse.down(); await page.mouse.move(edge.x - 40, edge.y + 8, { steps: 5 }); await page.mouse.up();
+  assert.ok(await run(() => escut.timeline.mainClips(escut.state.p)[0].dur) < before - 0.1, 'dragging an edge trims');
+  await page.keyboard.press('Control+z');
+  assert.equal(await run(() => escut.timeline.mainClips(escut.state.p)[0].dur), before);
+  await run(() => { escut.player.seek(0.5); escut.select([escut.state.p.clips.find(c => c.key).id]); });
+  const box = await page.locator('#canvas').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6, { steps: 5 }); await page.mouse.up();
+  const x = await run(() => escut.state.p.clips.find(c => c.key).x);
+  assert.ok(Math.abs(x - 0.2) < 0.02, `dragged to ${x}`);
+  await page.keyboard.press('Control+z');
+  step('trimming, dragging in the picture and undo');
+
+  // Every inspector page, look, effect and transition draws without an error.
+  await run(() => escut.select([escut.timeline.mainClips(escut.state.p)[0].id]));
+  for (const name of await page.locator('.segments button').allTextContents()) { await page.click(`.segments button:text-is("${name}")`); await page.waitForTimeout(100); if (name === 'Color') await shot('3-color'); }
+  await run(async () => {
+    const { TRANSITIONS, EFFECTS, LOOKS, TEXT_STYLES, TEXT_ANIMATIONS, SHAPES } = await import('/js/presets.js'), { state: s, player } = escut, saved = JSON.stringify(s.p);
+    const cut = escut.timeline.mainClips(s.p)[1];
+    for (const t of TRANSITIONS) { cut.transition = { id: t.id, dur: 1 }; player.time = 3.4; player.draw(); }
+    for (const l of LOOKS) { cut.look = l.id; player.draw(); }
+    for (const e of EFFECTS) { escut.timeline.placeClip(s.p, escut.timeline.newClip({ type: 'fx', effect: e.id, amount: 1, dur: 1 }), 'overlay', 3); player.draw(); }
+    for (const style of TEXT_STYLES) for (const a of TEXT_ANIMATIONS) { escut.timeline.placeClip(s.p, escut.timeline.newClip({ type: 'text', text: style.text, dur: 1, animIn: { id: a.id, dur: 0.8 }, animOut: { id: a.id, dur: 0.8 } }), 'overlay', 3.1); }
+    for (const x of SHAPES) escut.timeline.placeClip(s.p, escut.timeline.newClip({ type: 'shape', shape: { id: x.id, color: x.color }, dur: 1 }), 'overlay', 3);
+    player.draw();
+    s.p = JSON.parse(saved);
+    player.refresh();
+  });
+  step('all looks, effects, transitions, titles and shapes draw');
+
+  const target = path.join(out, 'export.mp4'), project = path.join(temp, 'My film.escut');
+  await app.evaluate(({ dialog }, [video, saved]) => { dialog.showSaveDialog = async (w, o) => ({ canceled: false, filePath: o.title.startsWith('Export') ? video.replace('.mp4', `.${o.filters[0].extensions[0]}`) : saved }); }, [target, project]);
+  await page.click('#export');
+  await page.selectOption('#ex-size', '720');
+  await shot('4-export');
+  await page.click('#ex-go');
+  await page.waitForSelector('#ex-done, #ex-error', { timeout: 180000 });
+  assert.equal(await page.locator('#ex-error').count(), 0, await page.locator('#ex-error').textContent().catch(() => ''));
+  console.log('  ', await page.locator('#export-dialog p').textContent());
+  await page.click('#ex-done');
+  const file = fs.existsSync(target) ? target : target.replace('.mp4', '.webm');
+  const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_entries', 'stream=codec_name,width,height,nb_read_frames,duration', '-show_entries', 'format=duration', '-of', 'json', file]));
+  console.log('  ', JSON.stringify(probe.streams), probe.format.duration);
+  const v = probe.streams.find(s => s.width);
+  assert.equal(v.width, 1280); assert.equal(Number(v.nb_read_frames), 210); assert.deepEqual(probe.streams.map(s => s.codec_name).sort(), ['aac', 'h264']);
+  assert.ok(Math.abs(probe.format.duration - 7) < 0.1);
+  const at = (t, px, py) => [...execFileSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', file, '-frames:v', '1', '-vf', `crop=2:2:${px}:${py},scale=1:1:in_color_matrix=bt709`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])];
+  const exported = { first: at(0.5, 128, 72), keyed: at(0.5, 640, 360), afterCut: at(2.5, 128, 72), still: at(6, 640, 360) };
+  console.log('   export ', JSON.stringify(exported));
+  for (const k in exported) exported[k].forEach((n, i) => assert.ok(Math.abs(n - preview[k][i]) < 22, `${k}: export ${exported[k]} and preview ${preview[k]} differ`));
+  const level = t => Number(/mean_volume: (-?[\d.]+)/.exec(spawnSync('ffmpeg', ['-ss', String(t), '-t', '0.5', '-i', file, '-vn', '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr)[1]);
+  assert.ok(level(0.3) > -40 && level(6.3) < -60, `sound where expected: ${level(0.3)}, ${level(6.3)}`);
+  assert.equal(fs.existsSync(`${file}.part`), false);
+  step('export matches the preview, frame for frame count');
+
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(() => document.title !== null && !document.getElementById('toast').hidden);
+  assert.ok(fs.existsSync(project));
+  await page.waitForTimeout(900);
+  const kept = await run(() => escut.state.p.clips.length);
+  await app.close();
+  app = await launch(); page = await app.firstWindow(); watch(page); await ready();
+  assert.equal(await run(() => escut.state.p.clips.length), kept);
+  assert.equal(await run(() => escut.state.p.media.filter(m => m.missing).length), 0);
+  await page.setViewportSize({ width: 980, height: 640 });
+  await page.waitForTimeout(500);
+  await shot('5-small-window');
+  step('project saves and comes back after a restart');
+
+  assert.deepEqual(errors, []);
+  console.log('All app checks passed.');
+} catch (e) {
+  await shot('failure').catch(() => {});
+  if (errors.length) console.error('Page errors:\n' + errors.join('\n'));
+  throw e;
+} finally {
+  await app.close().catch(() => {});
+  fs.rmSync(temp, { recursive: true, force: true });
+}
