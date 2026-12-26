@@ -1,4 +1,5 @@
 import * as A from './actions.js';
+import { hooks } from './commands.js';
 import { $, h, icon, toast } from './dom.js';
 import { parseSubtitles, timeCaptions, duration, layout, newClip } from './timeline.js';
 import { assets, sceneFrame } from './media.js';
@@ -88,6 +89,9 @@ const panels = {
     const style = h('select', { id: 'caption-style', 'aria-label': 'Caption style', onchange: e => { captionStyle = e.target.value; } }, TEXT_STYLES.map(s => h('option', { value: s.id, selected: s.id === captionStyle }, s.name)));
     const chosen = () => byId(TEXT_STYLES, captionStyle);
     return [
+      h('h2', null, 'Automatic captions'),
+      h('button.primary', { id: 'auto-captions', onclick: () => hooks.captionsDialog() }, icon('captions'), 'Recognize speech'),
+      h('p.note', null, 'Turns the voice in your clips into captions, on this computer.'),
       h('h2', null, 'Captions from a script'),
       h('div.stack', null, area, h('label.row.wide', null, h('span.dim', null, 'Style'), style),
         h('button.primary', { onclick: () => {

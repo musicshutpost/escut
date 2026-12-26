@@ -290,3 +290,41 @@ export function timecode(t, fps) {
   const two = n => String(n).padStart(2, '0');
   return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}:${two(f % fps)}`;
 }
+
+/** Join recognised pieces of words into [{text, start, end}]. A piece that starts with a space starts a word. */
+export function wordsFrom(segments) {
+  const words = [];
+  for (const s of segments) {
+    let word = null;
+    s.tokens.forEach((raw, i) => {
+      const token = raw.replace(/\u2581/g, ' '), text = token.trim(), start = s.start + (s.times[i] ?? 0);
+      if (!text) return;
+      const mark = /^[\p{P}\p{S}]+$/u.test(text) && !/^[«„“"(¿¡]/.test(text);
+      if (!word || (token.startsWith(' ') && !mark)) {
+        if (word) word.end = Math.min(start, word.end + 0.6);
+        words.push(word = { text, start, end: start });
+      } else word.text += text;
+      if (!mark) word.end = start + 0.08;
+    });
+    if (word) word.end = Math.max(word.end, Math.min(s.end, word.end + 0.6));
+  }
+  return words;
+}
+
+/** Break words into caption lines at pauses, ends of sentences and the length limit. */
+export function captionLines(words, { maxChars = 32, maxGap = 0.7, maxTime = 5 } = {}) {
+  const lines = [];
+  let line = null;
+  for (const w of words) {
+    const full = line && (line.text.length + w.text.length + 1 > maxChars || w.start - line.end > maxGap || w.end - line.start > maxTime || /[.!?…]$/.test(line.text));
+    if (!line || full) lines.push(line = { ...w });
+    else { line.text += ` ${w.text}`; line.end = w.end; }
+  }
+  lines.forEach((l, i) => {
+    // Hold short lines long enough to read, without running into the next one.
+    const next = lines[i + 1]?.start ?? Infinity;
+    l.end = Math.min(next, Math.max(l.end + 0.15, l.start + 0.7));
+    if (next - l.end < 0.25) l.end = next;
+  });
+  return lines.filter(l => l.end - l.start > 0.02);
+}

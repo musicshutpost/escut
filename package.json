@@ -12,6 +12,7 @@
     "start": "electron .",
     "test": "node --test test/unit/*.test.js",
     "test:app": "node test/app/smoke.js",
+    "test:speech": "node test/app/speech.js",
     "dist": "electron-builder --win --publish never",
     "debug-folder": "node scripts/debug-folder.js"
   },
@@ -26,7 +27,10 @@
     "@fontsource/russo-one": "^6.0.0",
     "@fontsource/unbounded": "^6.0.0",
     "@mediabunny/aac-encoder": "^1.66.5",
-    "mediabunny": "^1.66.5"
+    "mediabunny": "^1.66.5",
+    "sherpa-onnx-node": "^2.0.4",
+    "tar-stream": "^3.3.0",
+    "unbzip2-stream": "^1.4.3"
   },
   "devDependencies": {
     "@electron/get": "^3.1.0",
@@ -61,6 +65,10 @@
       "!node_modules/@mediabunny/aac-encoder/dist/bundles/mediabunny-aac-encoder.mjs",
       "!node_modules/@fontsource/*/files/*.woff",
       "!node_modules/@types"
+    ],
+    "asarUnpack": [
+      "electron/speech-worker.cjs",
+      "node_modules/sherpa-onnx-*/**"
     ],
     "electronLanguages": [
       "en-US"

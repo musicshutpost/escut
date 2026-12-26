@@ -167,6 +167,41 @@ try {
   });
   step('all looks, effects, transitions, titles and shapes draw');
 
+  // Toolbar: a text button, and a programmed action made by hand in the dialog.
+  await run(() => { escut.select([]); escut.player.seek(0.2); });
+  const clipsBefore = await run(() => JSON.stringify(escut.state.p.clips));
+  await page.click('#tool-text');
+  await page.keyboard.type('Привет, T and S');
+  assert.equal(await run(() => escut.state.p.clips.find(c => c.id === escut.state.sel[0]).text.value), 'Привет, T and S');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
+  assert.equal(await run(() => JSON.stringify(escut.state.p.clips)), clipsBefore);
+  await page.click('#customize'); await page.click('#new-action');
+  await page.fill('#action-name', 'Quiet intro');
+  await page.click('#action-key'); await page.keyboard.press('Control+z');
+  assert.match(await page.textContent('#action-problem'), /already used/);
+  await page.keyboard.press('F2');
+  for (const s of ['select', 'volume', 'look', 'write']) await page.selectOption('#add-step', s);
+  await page.selectOption('#steps [data-field=what]', 'main');
+  await page.fill('#steps [data-field=value][type=number]', '30');
+  await page.fill('#steps [data-field=value][type=text]', 'Intro');
+  await shot('7-action');
+  await page.click('#action-save');
+  await page.click('#on-bar li:has-text("Freeze frame") button:last-child');
+  await shot('8-customize');
+  await page.click('#toolbar-done');
+  assert.equal(await page.locator('#tool-freeze').count(), 0);
+  const result = () => run(() => ({ main: escut.timeline.mainClips(escut.state.p).map(c => [c.volume, c.look]), text: escut.state.p.clips.filter(c => c.text?.value === 'Intro').length }));
+  await page.keyboard.press('F2'); await page.waitForTimeout(200);
+  const done = await result();
+  assert.ok(done.main.every(([v, l]) => v === 0.3 && l === 'daylight') && done.text === 1, JSON.stringify(done));
+  await page.keyboard.press('Control+z');
+  assert.equal(await run(() => JSON.stringify(escut.state.p.clips)), clipsBefore, 'one undo reverts the whole action');
+  await page.click('#custom-tools button:has-text("Quiet intro")'); await page.waitForTimeout(200);
+  assert.equal((await result()).text, 1);
+  await page.keyboard.press('Control+z');
+  step('text button, toolbar settings and a programmed action');
+
   const target = path.join(out, 'export.mp4'), project = path.join(temp, 'My film.escut');
   await app.evaluate(({ dialog }, [video, saved]) => { dialog.showSaveDialog = async (w, o) => ({ canceled: false, filePath: o.title.startsWith('Export') ? video.replace('.mp4', `.${o.filters[0].extensions[0]}`) : saved }); }, [target, project]);
   await page.click('#export');
@@ -192,6 +227,14 @@ try {
   assert.equal(fs.existsSync(`${file}.part`), false);
   step('export matches the preview, frame for frame count');
 
+  const full = path.join(out, 'export-1080.mp4');
+  await app.evaluate(({ dialog }, [video, saved]) => { dialog.showSaveDialog = async (w, o) => ({ canceled: false, filePath: o.title.startsWith('Export') ? video : saved }); }, [full, project]);
+  await page.click('#tool-export1080');
+  await page.waitForSelector('#ex-done, #ex-error', { timeout: 180000 });
+  assert.match(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', full]).toString(), /1920,1080/);
+  await page.click('#ex-done');
+  step('one-click 1080p export');
+
   await page.keyboard.press('Control+s');
   await page.waitForFunction(() => document.title !== null && !document.getElementById('toast').hidden);
   assert.ok(fs.existsSync(project));
@@ -201,6 +244,7 @@ try {
   app = await launch(); page = await app.firstWindow(); watch(page); await ready();
   assert.equal(await run(() => escut.state.p.clips.length), kept);
   assert.equal(await run(() => escut.state.p.media.filter(m => m.missing).length), 0);
+  assert.equal(await page.locator('#custom-tools button:has-text("Quiet intro")').count(), 1, 'the toolbar is remembered');
   await page.setViewportSize({ width: 980, height: 640 });
   await page.waitForTimeout(500);
   await shot('5-small-window');

@@ -23,7 +23,8 @@ const ICONS = {
   detach: 'M4 5h16v6H4zM7 15v4M12 14v6M17 15v4', magnet: 'M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4', marker: 'M7 4h10v11l-5 5-5-5z', fit: 'M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3',
   eye: 'M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', hide: 'M4 4l16 16M9 6.500A9 9 0 0 1 21 12a14 14 0 0 1-3 3.500M6 8a13 13 0 0 0-3 4s3 6 9 6a9 9 0 0 0 4-1',
   sound: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6', mute: 'M4 9v6h4l5 4V5L8 9zM16 10l5 5M21 10l-5 5', diamond: 'M12 4l8 8-8 8-8-8z', help: 'M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 17.500v.1',
-  file: 'M6 3h8l4 4v14H6zM14 3v5h4', open: 'M3 6h6l2 2h10v11H3z', save: 'M4 4h13l3 3v13H4zM8 4v5h7V4M8 20v-6h8v6', camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'
+  file: 'M6 3h8l4 4v14H6zM14 3v5h4', open: 'M3 6h6l2 2h10v11H3z', save: 'M4 4h13l3 3v13H4zM8 4v5h7V4M8 20v-6h8v6', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', export: 'M12 15V4M8 8l4-4 4 4M5 14v6h14v-6',
+  camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'
 };
 export function icon(name) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');

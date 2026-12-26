@@ -134,3 +134,16 @@ test('a group with main clips moves as a block and layers stay in step', () => {
   assert.deepEqual(starts(p).map(x => x[0]), ['a', 'b', 'c']);
   close(t.start, 4.5);
 });
+
+test('recognised pieces become words and caption lines', () => {
+  const words = T.wordsFrom([
+    { start: 1, end: 3, tokens: [' При', 'вет', '.', ' Как', ' де', 'ла', '?'], times: [0, 0.2, 0.4, 0.8, 1.2, 1.4, 1.6] },
+    { start: 5, end: 6, tokens: ['\u2581It', "'", 's', '\u2581fine'], times: [0, 0.1, 0.15, 0.4] }
+  ]);
+  assert.deepEqual(words.map(w => w.text), ['Привет.', 'Как', 'дела?', "It's", 'fine']);
+  close(words[0].start, 1); close(words[3].start, 5);
+  const lines = T.captionLines(words);
+  assert.deepEqual(lines.map(l => l.text), ['Привет.', 'Как дела?', "It's fine"]);
+  assert.ok(lines.every((l, i) => l.end > l.start && l.end <= (lines[i + 1]?.start ?? Infinity)));
+  assert.ok(T.captionLines(words, { maxChars: 5 }).length === 5);
+});

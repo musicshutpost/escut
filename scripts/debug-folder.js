@@ -20,6 +20,19 @@ const copy = (from, filter) => fs.cpSync(path.join(root, 'node_modules', from), 
 copy('mediabunny', f => !/[\\/](src|modules|node_modules)$|\.cjs$|[\\/]mediabunny\.mjs$|\.d\.ts$/.test(f));
 copy('@mediabunny', f => !/[\\/](src|modules)$|\.js$|encoder\.mjs$|\.d\.ts$/.test(f));
 copy('@fontsource', f => !/\.woff$/.test(f));
+// Speech recognition: its libraries with everything they need, and the Windows build of the engine.
+const engine = 'sherpa-onnx-win-x64', done = new Set();
+(function add(names) {
+  // "bare" packages serve another JavaScript runtime.
+  for (const name of names.filter(n => !done.has(n) && !/^(bare-.*|teex)$/.test(n))) { done.add(name); copy(name, f => !/[\\/](test|bench|prebuilds)$/.test(f)); add(Object.keys(read(`node_modules/${name}/package.json`).dependencies || {})); }
+})(['sherpa-onnx-node', 'tar-stream', 'unbzip2-stream']);
+if (fs.existsSync(path.join(root, 'node_modules', engine))) copy(engine);
+else {
+  // npm installs only the engine of the system it runs on.
+  const file = execFileSync('npm', ['pack', `${engine}@${read('node_modules/sherpa-onnx-node/package.json').version}`, '--silent', '--pack-destination', work], { encoding: 'utf8' }).trim();
+  fs.mkdirSync(path.join(work, 'node_modules', engine));
+  execFileSync('tar', ['-xzf', path.join(work, file), '-C', path.join(work, 'node_modules', engine), '--strip-components=1']);
+}
 
 const zip = path.join(work, 'bundle.zip');
 if (process.platform === 'win32') execFileSync('tar', ['-a', '-cf', zip, '-C', work, 'runtime', 'node_modules']);

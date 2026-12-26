@@ -14,9 +14,7 @@ export function buildTools() {
   zoomInput = h('input', { type: 'range', id: 'zoom', min: 0, max: 1, step: 0.001, 'aria-label': 'Timeline zoom', oninput: () => setZoom(4 * 200 ** zoomInput.value) });
   const snap = iconButton('magnet', 'Snapping (N)', () => { view.snap = !view.snap; snap.classList.toggle('on', view.snap); }, { id: 'snap', class: 'on' });
   $('tools').append(
-    iconButton('split', 'Split at playhead (S)', A.split, { id: 'split' }), iconButton('trash', 'Delete (Del)', A.remove, { id: 'delete' }),
-    iconButton('copy', 'Duplicate (Ctrl+D)', A.duplicate), iconButton('freeze', 'Freeze frame', A.freeze), iconButton('detach', 'Detach sound', A.detachAudio),
-    iconButton('diamond', 'Keyframe (K)', A.toggleKeyframe), iconButton('marker', 'Marker (M)', A.toggleMarker),
+    h('div', { id: 'custom-tools' }),
     h('span.grow'), snap, iconButton('fit', 'Fit timeline (Shift+Z)', fit), zoomInput
   );
   setZoomSlider();
@@ -274,6 +272,5 @@ export function movePlayhead(t, follow) {
 }
 
 export function updateTools() {
-  $('delete').disabled = !state.sel.length;
   $('undo').disabled = !canUndo(); $('redo').disabled = !canRedo();
 }

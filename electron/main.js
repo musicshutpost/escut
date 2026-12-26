@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { extension, mediaExtensions, mediaKind, mimeFor, parseRange, resolveInside } from './paths.js';
+import { Speech } from './speech.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const appDir = path.join(root, 'app');
@@ -108,7 +109,17 @@ function updateTitle() {
   win.setTitle(`${dirty ? '* ' : ''}${name} - ESCUT${process.env.ESCUT_DEBUG ? ' Debug' : ''}`);
 }
 
+const speech = new Speech(path.join(app.getPath('userData'), 'models'), progress => win?.webContents.send('speech-progress', progress));
+
 const handlers = {
+  speechOpen: language => speech.open(language),
+  speechHear: samples => speech.hear(samples),
+  speechFinish: () => speech.finish(),
+  speechCancel: () => speech.cancel(),
+  async speechModels() {
+    const names = await fs.readdir(speech.modelsDir).catch(() => []);
+    return { ru: names.some(n => n.endsWith('russian-2025-12-16')), auto: names.some(n => n.endsWith('v3-int8')) };
+  },
   async pickMedia() {
     const r = await dialog.showOpenDialog(win, {
       title: 'Import media', properties: ['openFile', 'multiSelections'],
@@ -288,6 +299,7 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', async () => {
+  speech.cancel();
   for (const id of [...exportsOpen.keys()]) await handlers.exportClose(id, false);
   app.quit();
 });

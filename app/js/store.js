@@ -7,7 +7,7 @@ const subs = new Set();
 export const subscribe = fn => subs.add(fn);
 const emit = what => subs.forEach(fn => fn(what));
 
-let undoStack = [], redoStack = [], before = null;
+let undoStack = [], redoStack = [], before = null, depth = 0;
 const snap = () => JSON.stringify(state.p);
 
 /** Begin a change that will be shown while it happens, such as a drag. */
@@ -15,6 +15,7 @@ export function begin() { before ??= snap(); }
 export function preview() { emit('live'); }
 /** Finish a change started with begin(). */
 export function commit() {
+  if (depth) { clean(); emit('live'); return; }
   if (before && before !== snap()) {
     undoStack.push(before);
     if (undoStack.length > LIMIT) undoStack.shift();
@@ -24,11 +25,17 @@ export function commit() {
     emit('edit');
   } else { before = null; emit('live'); }
 }
+/** Run several edits as one step in the undo history. */
+export async function batch(fn) {
+  begin();
+  depth++;
+  try { return await fn(); } finally { depth--; commit(); }
+}
 export function edit(fn) { begin(); const r = fn(state.p); commit(); return r; }
 
 function clean() { state.sel = state.sel.filter(id => findClip(state.p, id)); }
 function step(from, to) {
-  if (!from.length || before) return;
+  if (!from.length || before || depth) return;
   to.push(snap());
   // Media can be imported or relinked after the snapshot was taken, so the library is kept as it is now.
   const media = state.p.media;

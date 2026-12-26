@@ -104,4 +104,13 @@ dialog{width:min(460px,92vw);border:1px solid var(--line);border-radius:14px;pad
 dialog h1{font-size:20px;margin:0 0 14px}dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 dialog .row{grid-template-columns:110px minmax(0,1fr)}progress{width:100%;height:10px;accent-color:var(--hot)}
 kbd{font:inherit;background:var(--ground);border:1px solid var(--line);border-radius:5px;padding:1px 7px}.keys{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;align-items:center}
+#custom-tools{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:0 1 auto}#custom-tools button{flex:none}#tools>button,#tools>input{flex:none}
+#toolbar-dialog{width:min(760px,94vw)}#toolbar-dialog h2{font-size:14px;margin:14px 0 6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.tools,.steps{list-style:none;margin:0 0 10px;padding:0;max-height:300px;overflow-y:auto}
+.tools li,.steps li{display:flex;align-items:center;gap:8px;min-height:36px;padding:2px 4px 2px 9px;background:var(--ground);border-radius:7px;margin-bottom:4px}
+.tools li[draggable]{cursor:grab}.tools li.over{outline:2px solid var(--hot);outline-offset:-2px}.tools button,.steps button{min-width:28px;padding:0 7px}.tools small{color:var(--dim)}
+#on-bar{max-height:430px}#spare{max-height:190px}
+.steps li{flex-wrap:wrap;padding-block:5px}.steps label{display:flex;align-items:center;gap:6px;color:var(--dim)}.steps input,.steps select{width:auto;color:var(--ink)}.steps input[type=number]{width:72px}
+.check{display:flex;align-items:center;gap:8px}p.bad{color:#ff9478;min-height:1.4em;margin:8px 0 0}
 @media(max-width:1200px){main{grid-template-columns:70px 230px minmax(0,1fr) 250px}#transport .time,#transport .side{min-width:0}#transport .side input,#transport .side>svg{display:none}#transport .time em{display:none}}

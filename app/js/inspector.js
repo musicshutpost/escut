@@ -2,7 +2,7 @@ import * as T from './timeline.js';
 import * as A from './actions.js';
 import { $, h, icon } from './dom.js';
 import { assets, findMedia, sceneFrame } from './media.js';
-import { ADJUST, ANIMATIONS, byId, FONTS, LOOKS, TEXT_ANIMATIONS } from './presets.js';
+import { ADJUST, ANIMATIONS, FONTS, LOOKS, TEXT_ANIMATIONS } from './presets.js';
 import { applyFx } from './fx.js';
 import { fontOf } from './render.js';
 import { begin, commit, edit, preview, selected, state } from './store.js';
@@ -150,6 +150,9 @@ export function renderInspector() {
   el.scrollTop = el.dataset.key === key ? top : 0;
   el.dataset.key = key;
 }
+
+/** Open a page, such as Text, when the selected clip has it. */
+export function showPage(name) { page = name; renderInspector(); }
 
 /** Refresh numbers while something else is moving them. */
 export const updateInspector = () => live.forEach(f => f());
