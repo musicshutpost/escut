@@ -94,6 +94,7 @@ main{display:grid;grid-template-columns:76px minmax(230px,300px) minmax(0,1fr) m
 #playhead{position:absolute;top:0;width:0;z-index:5;pointer-events:none}#playhead::before{content:"";position:absolute;inset:0 auto 0 -1px;width:2px;background:var(--hot)}
 #playhead i{position:absolute;left:-7px;top:0;width:14px;height:17px;background:var(--hot);clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)}
 #snapline{position:absolute;top:26px;width:1px;background:#ffd23e;z-index:5;pointer-events:none}
+#marquee{position:absolute;z-index:3;border:1px solid var(--ink);background:#ff5a3630;border-radius:3px;pointer-events:none}
 .hint{position:absolute;left:calc(var(--head) + 14px);top:50%;translate:0 -50%;color:var(--dim);pointer-events:none}
 
 #drop{position:fixed;inset:12px;z-index:50;display:grid;place-content:center;border:3px dashed var(--hot);border-radius:18px;background:#1b1c1ee8;font-size:26px;font-weight:700;pointer-events:none}

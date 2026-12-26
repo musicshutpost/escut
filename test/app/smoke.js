@@ -34,10 +34,25 @@ const step = name => console.log('ok', name);
 try {
   await ready();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await run(() => escut.player.seek(1.8));
+  assert.equal(await run(() => escut.state.p.clips.length), 0);
+  await shot('0-empty');
+  step('starts with an empty project');
+
+  // A short film from the built-in scenes; also the picture in the README.
+  await run(async () => {
+    const { actions: A, timeline: T, state: s, player } = escut, { TEXT_STYLES } = await import('/js/presets.js');
+    for (const id of ['scene:harbor', 'scene:ridges', 'scene:city']) await A.addMedia(id, { time: 1e6 });
+    T.mainClips(s.p).slice(0, 2).forEach((c, i) => A.setTransition(c, ['dissolve', 'diagonal'][i], 0.8));
+    player.seek(0.4); A.addText(TEXT_STYLES.find(x => x.id === 'headline'), { y: -0.18 });
+    escut.edit(() => { T.findClip(s.p, s.sel[0]).text.value = 'BY THE SEA'; });
+    await A.addMedia('sound:lantern', { time: 0 });
+    escut.edit(p => { const c = p.clips.find(x => x.mediaId === 'sound:lantern'); c.dur = T.mainClips(p).at(-1).start + 5; });
+    escut.select([]);
+    player.seek(1.8);
+  });
   await page.waitForTimeout(500);
-  await shot('1-sample');
-  step('sample project opens');
+  await shot('1-scenes');
+  step('built-in scenes, titles and music');
 
   await page.keyboard.press('Space');
   await page.waitForTimeout(1500);
@@ -104,6 +119,36 @@ try {
   assert.ok(Math.abs(x - 0.2) < 0.02, `dragged to ${x}`);
   await page.keyboard.press('Control+z');
   step('trimming, dragging in the picture and undo');
+
+  // Selection box: from the empty area under the tracks up across the audio and main tracks.
+  await page.keyboard.press('Shift+Z');
+  const lane = async i => page.locator('.track').nth(i).boundingBox();
+  const audioLane = await lane(2), mainLane = await lane(1), photoClip = await page.locator('.track.main .clip').last().boundingBox();
+  await run(() => { escut.select([]); escut.player.seek(0.5); });
+  await page.mouse.move(photoClip.x + photoClip.width + 20, audioLane.y + audioLane.height + 25); await page.mouse.down();
+  await page.mouse.move(photoClip.x + photoClip.width - 30, mainLane.y + 30, { steps: 6 });
+  await shot('6-selection-box');
+  const during = await page.locator('.clip.sel').count();
+  await page.mouse.move(photoClip.x + 200, mainLane.y + 30, { steps: 6 }); await page.mouse.up();
+  const names = await run(() => escut.state.sel.map(id => escut.state.p.media.find(m => m.id === escut.timeline.findClip(escut.state.p, id).mediaId).name).sort());
+  assert.equal(during, 1); assert.deepEqual(names, ['photo.png', 'tone.mp3']);
+  assert.equal(await run(() => escut.player.time), 0.5, 'drawing a box leaves the playhead alone');
+  assert.equal(await page.locator('#marquee').isHidden(), true);
+  // Drag the group to the front: the audio follows the picture.
+  const kept0 = await run(() => JSON.stringify(escut.state.p.clips));
+  const count = await run(() => escut.state.p.clips.length);
+  await page.mouse.move(photoClip.x + 200, mainLane.y + 45); await page.mouse.down(); await page.mouse.move(photoClip.x - 260, mainLane.y + 45, { steps: 8 }); await page.mouse.up();
+  assert.equal(await run(() => escut.state.sel.length), 2);
+  assert.notEqual(await run(() => JSON.stringify(escut.state.p.clips)), kept0, 'the group moved');
+  await page.keyboard.press('Control+z');
+  assert.equal(await run(() => JSON.stringify(escut.state.p.clips)), kept0);
+  await page.keyboard.press('Delete');
+  assert.equal(await run(() => escut.state.p.clips.length), count - 2);
+  await page.keyboard.press('Control+z');
+  const empty = await lane(2);
+  await page.mouse.click(empty.x + 100, empty.y + 20);
+  assert.deepEqual(await run(() => [escut.state.sel.length, escut.player.time < 0.2]), [0, true]);
+  step('selection box, moving and deleting a group');
 
   // Every inspector page, look, effect and transition draws without an error.
   await run(() => escut.select([escut.timeline.mainClips(escut.state.p)[0].id]));

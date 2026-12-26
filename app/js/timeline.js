@@ -90,6 +90,33 @@ export function removeClips(p, ids) {
   return layout(p);
 }
 
+/**
+ * Move several clips together by `shift` seconds. Clips on the main track travel as one block to the nearest cut,
+ * and everything else moves by exactly as much as that block did, so the group stays in step.
+ */
+export function moveGroup(p, clips, shift) {
+  const block = clips.filter(c => c.track === 'main').sort((a, b) => a.start - b.start);
+  const others = clips.filter(c => c.track !== 'main').map(c => ({ c, start: c.start, track: c.track, kind: p.tracks.find(t => t.id === c.track).kind }));
+  let delta = others.length ? Math.max(shift, -Math.min(...others.map(o => o.start))) : 0;
+  if (block.length) {
+    const before = block[0].start, edge = (shift > 0 ? end(block[block.length - 1]) : before) + shift;
+    const list = mainClips(p).filter(c => !block.includes(c));
+    let i = list.findIndex(c => edge < c.start + c.dur / 2);
+    if (i < 0) i = list.length;
+    list.splice(i, 0, ...block);
+    list.forEach((c, k) => { c.start = k; });
+    layout(p);
+    delta = block[0].start - before;
+  }
+  // Lift them all first, so they do not collide with each other's old places.
+  for (const o of others) o.c.track = null;
+  for (const o of others) {
+    o.c.start = Math.max(0, o.start + delta);
+    o.c.track = freeTrack(p, o.kind, o.c, o.track);
+  }
+  return layout(p);
+}
+
 const ease = k => k * k * (3 - 2 * k);
 
 /** Position, size, rotation and opacity at `local` seconds into the clip. */

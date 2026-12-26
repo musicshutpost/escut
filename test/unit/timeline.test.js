@@ -109,3 +109,28 @@ test('script captions fill the range in order', () => {
 });
 
 test('timecode', () => assert.equal(T.timecode(61.5, 30), '00:01:01:15'));
+
+test('a group without main clips moves together and stops at zero', () => {
+  const p = T.newProject();
+  const a = T.newClip({ id: 'a', dur: 1 }), b = T.newClip({ id: 'b', dur: 1 });
+  T.placeClip(p, a, 'overlay', 1); T.placeClip(p, b, 'overlay', 2);
+  T.moveGroup(p, [a, b], 0.5);
+  assert.deepEqual([a.start, b.start], [1.5, 2.5]);
+  assert.equal(a.track, b.track);
+  T.moveGroup(p, [a, b], -9);
+  assert.deepEqual([a.start, b.start], [0, 1]);
+});
+
+test('a group with main clips moves as a block and layers stay in step', () => {
+  const p = three();
+  const t = T.newClip({ id: 't', type: 'text', dur: 1 });
+  T.placeClip(p, t, 'overlay', 4.5);
+  T.moveGroup(p, [T.findClip(p, 'b'), T.findClip(p, 'c'), t], -4);
+  assert.deepEqual(starts(p), [['b', 0], ['c', 2], ['a', 5]]);
+  close(t.start, 0.5);
+  T.moveGroup(p, [T.findClip(p, 'b'), T.findClip(p, 'c'), t], 0.2);
+  close(t.start, 0.5, 'a small drag changes nothing');
+  T.moveGroup(p, [T.findClip(p, 'b'), T.findClip(p, 'c'), t], 3);
+  assert.deepEqual(starts(p).map(x => x[0]), ['a', 'b', 'c']);
+  close(t.start, 4.5);
+});

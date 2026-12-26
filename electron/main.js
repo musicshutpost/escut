@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell } from 'electron';
-import { createReadStream } from 'node:fs';
+import { createReadStream, watch } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -105,7 +105,7 @@ async function unpackProject(text, file) {
 function updateTitle() {
   if (!win) return;
   const name = projectPath ? path.basename(projectPath, '.' + PROJECT_EXT) : 'Untitled';
-  win.setTitle(`${dirty ? '* ' : ''}${name} - ESCUT`);
+  win.setTitle(`${dirty ? '* ' : ''}${name} - ESCUT${process.env.ESCUT_DEBUG ? ' Debug' : ''}`);
 }
 
 const handlers = {
@@ -269,7 +269,18 @@ function createWindow() {
   win.loadURL(`${ORIGIN}/`);
 }
 
+/** In the debug folder, show changed interface files right away. Files arrive one by one, so wait until it is quiet. */
+function reloadOnChange() {
+  let timer;
+  const reload = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => exportsOpen.size ? reload() : win?.webContents.reload(), 3000);
+  };
+  watch(appDir, { recursive: true }, reload);
+}
+
 app.whenReady().then(() => {
+  if (process.env.ESCUT_DEBUG) reloadOnChange();
   protocol.handle('app', handleRequest);
   if (app.isPackaged) Menu.setApplicationMenu(null);
   createWindow();

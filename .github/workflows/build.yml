@@ -31,6 +31,18 @@ jobs:
         with:
           name: screenshots
           path: test/output/
+      - name: Check that the debug folder unpacks and starts
+        shell: pwsh
+        run: |
+          npm run debug-folder
+          Copy-Item dist/ESCUT-debug "$env:RUNNER_TEMP/ESCUT debug" -Recurse
+          & "$env:RUNNER_TEMP/ESCUT debug/ESCUT Debug.cmd"
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Sleep 15
+          $windows = Get-Process electron | Where-Object MainWindowTitle
+          $windows | ForEach-Object MainWindowTitle
+          if (-not $windows -or -not (Test-Path "$env:RUNNER_TEMP/ESCUT debug/data/autosave.json")) { exit 1 }
+          Get-Process electron | Stop-Process
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with:

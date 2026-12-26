@@ -2,7 +2,7 @@
 
 A free, open source video editor for Windows. No account, no watermark, no uploads: your files stay on your computer.
 
-![ESCUT with its sample project open](docs/screenshot.png)
+![The ESCUT window with a short film on the timeline](docs/screenshot.png)
 
 ## Download
 
@@ -12,7 +12,7 @@ The app is not code-signed yet, so Windows SmartScreen may warn you the first ti
 
 ## What it does
 
-- **Timeline**: a main track that closes its own gaps, any number of layers and audio tracks, split, trim, snapping, markers, copy and paste, undo
+- **Timeline**: a main track that closes its own gaps, any number of layers and audio tracks, split, trim, box selection, snapping, markers, copy and paste, undo
 - **Picture**: move, scale and rotate in the preview, keyframes, freeze frame, speed from 0.1× to 8×
 - **Color**: 11 looks, 10 adjustment sliders, green screen removal
 - **Text**: 10 title styles, 9 fonts with Latin and Cyrillic, outline, box, shadow, sing-along highlighting
@@ -34,6 +34,7 @@ Not there yet: automatic speech captions, reverse playback, voice recording, and
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Left, Right | One frame back or forward (Shift: one second) |
 | K, M | Keyframe, marker |
+| Drag over empty timeline | Select clips with a box (Shift adds to the selection) |
 | Ctrl+wheel | Zoom the timeline |
 | Ctrl+E | Export |
 
@@ -58,6 +59,8 @@ npm start
 ```
 
 `npm run dist` builds the installer and the portable zip into `dist/` (run it on Windows).
+
+`npm run debug-folder` makes `dist/ESCUT-debug`, a Windows folder that runs the plain source files and reloads when they change.
 
 `npm test` runs the unit tests. `npm run test:app` starts the real app, edits a project, exports it and checks the resulting file; it needs `ffmpeg` and `ffprobe` on your PATH.
 

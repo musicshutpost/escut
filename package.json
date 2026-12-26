@@ -12,7 +12,8 @@
     "start": "electron .",
     "test": "node --test test/unit/*.test.js",
     "test:app": "node test/app/smoke.js",
-    "dist": "electron-builder --win --publish never"
+    "dist": "electron-builder --win --publish never",
+    "debug-folder": "node scripts/debug-folder.js"
   },
   "dependencies": {
     "@fontsource/caveat": "^6.0.0",
@@ -28,6 +29,7 @@
     "mediabunny": "^1.66.5"
   },
   "devDependencies": {
+    "@electron/get": "^3.1.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "playwright-core": "^1.66.1"

@@ -5,7 +5,7 @@ import { loadBuiltins, loadMedia } from './media.js';
 import { bitrateFor, exportVideo, outputSize } from './exporter.js';
 import { whenUnavailable } from './fx.js';
 import { Player } from './player.js';
-import { byId, FONTS, FORMATS, TEXT_STYLES } from './presets.js';
+import { byId, FONTS, FORMATS } from './presets.js';
 import { begin, commit, edit, load, mediaChanged, redo, select, state, subscribe, undo } from './store.js';
 import { buildTabs, renderLibrary } from './library.js';
 import { renderInspector, updateInspector } from './inspector.js';
@@ -62,18 +62,9 @@ const file = {
   async save(as) { const name = await guarded(() => desktop.saveProject(state.p, as === true)); if (name) toast(`Saved ${name}.`); }
 };
 
-/** The first start opens a short sample, so every part of the editor has something to show. */
-function sample() {
-  const p = T.newProject();
-  const scenes = [['scene:harbor', 4, 'dissolve'], ['scene:ridges', 3.5, 'diagonal'], ['scene:city', 4, null]];
-  for (const [mediaId, dur, tr] of scenes) T.insertMain(p, T.newClip({ mediaId, dur, transition: tr && { id: tr, dur: 0.8 } }), 1e6);
-  const text = (id, value, start, dur, more) => T.placeClip(p, T.newClip({ type: 'text', dur, text: { ...byId(TEXT_STYLES, id).text, value }, ...more }), 'overlay', start);
-  text('headline', 'SAMPLE PROJECT', 0.4, 2.8, { y: -0.18, animIn: { id: 'up', dur: 0.6 }, animOut: { id: 'fade', dur: 0.4 } });
-  text('caption', 'Click a clip to change it', 3.6, 2.8, { y: 0.34, animIn: { id: 'words', dur: 1 } });
-  text('label', 'Import your own files to begin', 7, 2.8, { y: 0.3, animIn: { id: 'pop', dur: 0.4 } });
-  T.placeClip(p, T.newClip({ mediaId: 'sound:lantern', dur: T.duration(p), fadeIn: 0.5, fadeOut: 1.5, volume: 0.8 }), 'audio', 0);
-  return p;
-}
+/** Version 0.1.0 opened a built-in sample and autosaved it. Left as it was, it is not worth bringing back. */
+const isOldSample = p => !p.media.length && p.clips.length === 7
+  && ['SAMPLE PROJECT', 'Click a clip to change it', 'Import your own files to begin'].every(v => p.clips.some(c => c.text?.value === v));
 
 function exportDialog() {
   if (!state.p.clips.length) { toast('Add a clip to the timeline first.'); return; }
@@ -132,7 +123,7 @@ function exportDialog() {
   }
 }
 
-const KEYS = [['Space', 'Play or pause'], ['S', 'Split at the playhead'], ['Del', 'Delete'], ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+C / Ctrl+V', 'Copy / paste at the playhead'], ['Ctrl+D', 'Duplicate'],
+const KEYS = [['Space', 'Play or pause'], ['S', 'Split at the playhead'], ['Del', 'Delete'], ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+C / Ctrl+V', 'Copy / paste at the playhead'], ['Ctrl+D', 'Duplicate'], ['Drag on empty timeline', 'Select clips with a box; Shift adds to the selection'],
   ['Left / Right', 'One frame; with Shift, one second'], ['Home / End', 'Start / end'], ['K', 'Add or remove a keyframe'], ['M', 'Add or remove a marker'], ['N', 'Snapping on or off'], ['+ / -', 'Zoom the timeline'], ['Shift+Z', 'Fit the timeline'], ['Ctrl+S / Ctrl+O', 'Save / open'], ['Ctrl+E', 'Export']];
 function help() {
   const d = $('help-dialog');
@@ -183,7 +174,7 @@ buildTabs();
 buildStage();
 buildTools();
 const restored = await desktop.restore().catch(() => null);
-await openInto(restored || sample());
+await openInto(restored && !isOldSample(restored) ? restored : T.newProject());
 Promise.all(FONTS.map(([f, w]) => document.fonts.load(`${w} 40px "${f}"`, 'Aя'))).then(() => { player.requestDraw(); renderLibrary(); });
 document.documentElement.dataset.ready = 'true';
 

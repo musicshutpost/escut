@@ -27,7 +27,10 @@ export function buildTools() {
     else if (!e.shiftKey && s.scrollHeight <= s.clientHeight) { e.preventDefault(); s.scrollLeft += e.deltaY; }
   }, { passive: false });
   $('ruler').addEventListener('pointerdown', scrub);
-  s.addEventListener('pointerdown', e => { if (!e.target.closest('.clip,button,.headbox,#ruler')) { select([]); if (e.offsetX >= 0) scrub(e); } });
+  s.addEventListener('pointerdown', e => {
+    const r = s.getBoundingClientRect(), onScrollbar = e.clientX - r.left >= s.clientWidth || e.clientY - r.top >= s.clientHeight;
+    if (e.button === 0 && !onScrollbar && !e.target.closest('.clip,button,.headbox,#ruler')) marquee(e);
+  });
   new ResizeObserver(drawRuler).observe(s);
   s.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/escut')) e.preventDefault(); });
   s.addEventListener('drop', e => {
@@ -45,6 +48,44 @@ function scrub(e) {
   const go = x => A.player.seek(Math.round(Math.max(0, timeAt(x)) * state.p.fps) / state.p.fps);
   go(e.clientX);
   drag(e, (dx, dy, ev) => go(ev.clientX));
+}
+
+/** Drag over empty space to select every clip the box touches. A plain click moves the playhead instead. */
+function marquee(e) {
+  const s = $('scroller'), box = $('marquee'), keep = e.shiftKey || e.ctrlKey ? state.sel : [];
+  const at = (x, y) => { const r = s.getBoundingClientRect(); return { x: x - r.left + s.scrollLeft, y: y - r.top + s.scrollTop }; };
+  const from = at(e.clientX, e.clientY);
+  let last = null, picked = keep, timer;
+  const update = () => {
+    const r = s.getBoundingClientRect();
+    const to = at(T.clamp(last.x, r.left + HEAD, r.left + s.clientWidth), T.clamp(last.y, r.top + 26, r.top + s.clientHeight));
+    const a = { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y) }, b = { x: Math.max(from.x, to.x), y: Math.max(from.y, to.y) };
+    Object.assign(box.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${b.x - a.x}px`, height: `${b.y - a.y}px` });
+    box.hidden = false;
+    picked = [...keep];
+    for (const el of document.querySelectorAll('.clip')) {
+      const c = el.getBoundingClientRect(), p = at(c.left, c.top);
+      const touched = p.x < b.x && p.x + c.width > a.x && p.y < b.y && p.y + c.height > a.y;
+      if (touched && !picked.includes(el.dataset.id)) picked.push(el.dataset.id);
+      el.classList.toggle('sel', picked.includes(el.dataset.id));
+    }
+  };
+  // Keep scrolling while the pointer rests at an edge.
+  const scroll = () => {
+    const r = s.getBoundingClientRect(), near = (v, lo, hi) => v < lo ? -14 : v > hi ? 14 : 0;
+    const dx = near(last.x, r.left + HEAD + 8, r.left + s.clientWidth - 24), dy = near(last.y, r.top + 30, r.top + s.clientHeight - 12);
+    if (dx || dy) { s.scrollBy(dx, dy); update(); }
+  };
+  drag(e, (dx, dy, ev) => {
+    last = { x: ev.clientX, y: ev.clientY };
+    timer ||= setInterval(scroll, 30);
+    update();
+  }, moved => {
+    clearInterval(timer);
+    box.hidden = true;
+    select(picked);
+    if (!moved && !keep.length) A.player.seek(Math.round(Math.max(0, timeAt(e.clientX)) * state.p.fps) / state.p.fps);
+  });
 }
 
 function setZoomSlider() { zoomInput.value = Math.log(view.zoom / 4) / Math.log(200); }
@@ -156,11 +197,11 @@ function grab(e, c, el) {
   e.stopPropagation();
   const edges = el.querySelectorAll('b'), side = e.target === edges[0] ? 'start' : e.target === edges[1] ? 'end' : null;
   if (e.shiftKey || e.ctrlKey) { select(state.sel.includes(c.id) ? state.sel.filter(x => x !== c.id) : [...state.sel, c.id]); return; }
-  const group = state.sel.includes(c.id) && !side && c.track !== 'main' ? state.sel : [c.id];
+  const group = state.sel.includes(c.id) && !side ? state.sel : [c.id];
   if (!state.sel.includes(c.id) || (group.length === 1 && state.sel.length > 1 && side)) select([c.id]);
   if (side) return trim(e, c, side);
 
-  const live = document.querySelector(`.clip[data-id="${c.id}"]`), startTime = timeAt(e.clientX);
+  const live = [...document.querySelectorAll('.clip')].filter(x => group.includes(x.dataset.id)), startTime = timeAt(e.clientX);
   let time = c.start, over = c.track;
   drag(e, (dx, dy, ev) => {
     begin();
@@ -169,24 +210,23 @@ function grab(e, c, el) {
     const raw = Math.max(0, c.start + timeAt(ev.clientX) - startTime);
     time = Math.max(0, raw + snapTo([raw, raw + c.dur], group));
     over = trackAt(ev.clientY) || 'new';
-    live.classList.add('drag');
-    live.style.transform = `translate(${(time - c.start) * view.zoom}px, ${dy}px)`;
+    for (const x of live) {
+      x.classList.add('drag');
+      // A group keeps its tracks, so it only moves sideways.
+      x.style.transform = `translate(${(time - c.start) * view.zoom}px, ${group.length > 1 ? 0 : dy}px)`;
+    }
   }, moved => {
     $('snapline').hidden = true;
     if (!moved) { if (state.sel.length > 1) select([c.id]); return; }
     const shift = time - c.start;
     if (group.length > 1) {
-      const clips = group.map(id => T.findClip(state.p, id)).filter(x => x && x.track !== 'main').map(x => [x, x.start, x.track]);
-      // Lift the whole group first so its clips do not collide with each other's old places.
-      clips.forEach(([x]) => { x.track = null; });
-      const d = Math.max(shift, -Math.min(...clips.map(x => x[1])));
-      clips.forEach(([x, at, track]) => A.moveClip(state.p, x, at + d, track));
+      T.moveGroup(state.p, group.map(id => T.findClip(state.p, id)).filter(Boolean), shift);
     } else {
       const center = c.track === 'main' && over === 'main' ? time + (shift > 0 ? c.dur : 0) : time;
       A.moveClip(state.p, c, center, over);
     }
     commit();
-    if (live.isConnected) render();
+    if (live[0].isConnected) render();
   });
 }
 
