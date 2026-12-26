@@ -1,8 +1,9 @@
 // Everything the person can do to a project, shared by buttons, shortcuts and drag and drop.
 import * as T from './timeline.js';
+import { keyWords, wordsOf } from './words.js';
 import { assets, findMedia, loadMedia, loadSound, onMediaChange, sourceLength } from './media.js';
 import { edit, mediaChanged, select, selected, state } from './store.js';
-import { drawFrame } from './render.js';
+import { baseSize, drawFrame } from './render.js';
 import { toast } from './dom.js';
 
 export let player;
@@ -81,6 +82,15 @@ export function addEffect(effect) {
   select([clip.id]);
 }
 
+/** Break a caption that is wider than the frame into two lines of similar length, and shrink it if that is not enough. */
+function fitCaption(p, clip) {
+  const room = p.w * 0.88, wide = () => baseSize(p, clip, p.w, p.h).w, words = wordsOf(clip.text.value);
+  if (wide() > room && words.length > 1) {
+    const options = words.slice(1).map((w, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
+    clip.text.value = options.sort((a, b) => Math.max(...a.map(s => s.length)) - Math.max(...b.map(s => s.length)))[0].join('\n');
+  }
+  clip.scale = Math.min(1, room / wide());
+}
 export function addCaptions(cues, style) {
   if (!cues.length) { toast('No captions found.'); return; }
   const group = 'cap' + T.uid();
@@ -88,6 +98,9 @@ export function addCaptions(cues, style) {
     let track;
     for (const q of cues) {
       const clip = T.newClip({ type: 'text', dur: Math.max(T.MIN_DUR, q.end - q.start), y: 0.36, group, text: { ...style.text, value: q.text } });
+      if (!q.text.includes('\n')) fitCaption(p, clip);
+      if (q.words) clip.words = q.words.map(x => ({ w: x.w, t: x.t - q.start }));
+      if (style.text.keyColor) clip.keys = keyWords(q.text);
       T.placeClip(p, clip, 'overlay', q.start, track);
       track = clip.track;
     }

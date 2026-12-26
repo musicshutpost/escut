@@ -6,8 +6,8 @@ import { schedule } from './mixer.js';
 const { desktop } = window;
 const RATE = 16000, CHUNK = 20;
 const names = 'English, Ukrainian, Bulgarian, Croatian, Czech, Danish, Dutch, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Slovak, Slovenian, Spanish, Swedish';
-/** Russian has its own, more accurate model. The other one covers the rest and finds the language itself. */
-export const MODELS = { ru: { size: 170 }, auto: { size: 490 } };
+/** `late`: measured delay between the sound of a word and the time the model reports, in seconds. Russian has its own, more accurate model. The other one covers the rest and finds the language itself. */
+export const MODELS = { ru: { size: 170, late: 0.05 }, auto: { size: 490, late: 0 } };
 export const LANGUAGES = [{ id: 'Russian', model: 'ru' }, ...[...names.split(', '), 'Several languages'].map(id => ({ id, model: 'auto' }))];
 
 const cancelled = () => new DOMException('Cancelled', 'AbortError');
@@ -31,7 +31,7 @@ export async function recognise(p, { model, clips, maxChars }, { progress, signa
       progress('listen', Math.min(1, (t + CHUNK - from) / (total - from)));
     }
     const segments = await desktop.speechFinish();
-    const words = wordsFrom(segments).map(w => ({ ...w, start: w.start + from, end: w.end + from }));
+    const words = wordsFrom(segments, MODELS[model].late).map(w => ({ ...w, start: w.start + from, end: w.end + from }));
     return captionLines(words, { maxChars });
   } catch (e) {
     if (signal.aborted) throw cancelled();

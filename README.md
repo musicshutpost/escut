@@ -15,8 +15,9 @@ The app is not code-signed yet, so Windows SmartScreen may warn you the first ti
 - **Timeline**: a main track that closes its own gaps, any number of layers and audio tracks, split, trim, box selection, snapping, markers, copy and paste, undo
 - **Picture**: move, scale and rotate in the preview, keyframes, freeze frame, speed from 0.1× to 8×
 - **Color**: 11 looks, 10 adjustment sliders, green screen removal
-- **Text**: 10 title styles, 9 fonts with Latin and Cyrillic, outline, box, shadow, sing-along highlighting
+- **Text**: 15 title and caption styles, 9 fonts with Latin and Cyrillic, outline, box, shadow, sing-along highlighting
 - **Automatic captions**: choose the spoken language, and speech in your clips becomes timed captions. Runs on your computer; Russian and 24 other European languages
+- **Caption styles**: the spoken word changes color, grows or gets a box exactly in time with the voice, words appear one by one, and key words get their own color. Corrected words keep their timing
 - **More captions**: split a script into timed captions, or import SRT and VTT files
 - **Motion**: 12 transitions, 12 effects, entrance and exit animations, 14 shapes
 - **Sound**: waveforms, volume, fades, detached audio, built-in music and sound effects you can publish freely

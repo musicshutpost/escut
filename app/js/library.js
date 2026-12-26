@@ -118,10 +118,10 @@ const panels = {
   }
 };
 
-function styleSample(s) {
+export function styleSample(s, k = 1) {
   const draw = (g, W, H) => drawFrame(g, { ...mini([newClip({ type: 'text', track: 'o', dur: 1, scale: 1.7, text: s.text })]), background: { mode: 'color', color: '#33363b' } }, 0.5, W, H, () => null);
-  const c = sample(192, 120, draw);
-  document.fonts.load(fontOf(s.text), s.text.value).then(() => draw(c.getContext('2d'), 192, 120));
+  const c = sample(192 * k, 120 * k, draw);
+  document.fonts.load(fontOf(s.text), s.text.value).then(() => draw(c.getContext('2d'), c.width, c.height));
   return c;
 }
 

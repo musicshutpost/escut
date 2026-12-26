@@ -63,7 +63,9 @@ export const TEXT_ANIMATIONS = [...ANIMATIONS, { id: 'type', name: 'Typewriter' 
 
 const base = {
   value: 'Your text', font: 'Golos Text', weight: 800, size: 96, color: '#ffffff', stroke: '#000000', strokeWidth: 0,
-  box: null, shadow: 0, align: 'center', upper: false, spacing: 0, line: 1.15, highlight: null
+  box: null, shadow: 0, align: 'center', upper: false, spacing: 0, line: 1.15,
+  // `highlight` colors words as they are spoken, in the way `spoken` says; `grow` enlarges the current one. `keyColor` is for key words.
+  highlight: null, spoken: 'fill', grow: 0, keyColor: null
 };
 export const TEXT_STYLES = [
   { id: 'plain', name: 'Title', text: { ...base, value: 'Title' } },
@@ -75,8 +77,15 @@ export const TEXT_STYLES = [
   { id: 'story', name: 'Story', text: { ...base, value: 'Story', font: 'Playfair Display', size: 130, shadow: 0.6 } },
   { id: 'arcade', name: 'Arcade', text: { ...base, value: 'Arcade', font: 'Press Start 2P', weight: 400, size: 84, color: '#7df0c0', strokeWidth: 14, stroke: '#10233a' } },
   { id: 'outline', name: 'Heavy outline', text: { ...base, value: 'Outline', font: 'Russo One', weight: 400, size: 130, strokeWidth: 22, stroke: '#1f3fd0' } },
-  { id: 'karaoke', name: 'Sing-along', text: { ...base, value: 'Words light up in turn', size: 80, strokeWidth: 12, highlight: '#ffd23e' } }
+  { id: 'karaoke', name: 'Sing-along', text: { ...base, value: 'Words light up in turn', size: 80, strokeWidth: 12, highlight: '#ffd23e' } },
+  { id: 'wordpop', name: 'Word pop', text: { ...base, value: 'Every word pops', font: 'Rubik', weight: 700, size: 92, upper: true, strokeWidth: 20, shadow: 0.5, highlight: '#ffe03a', spoken: 'word', grow: 0.12 } },
+  { id: 'wordbox', name: 'Word box', text: { ...base, value: 'A box follows the voice', size: 84, shadow: 0.6, highlight: '#ff5a36', spoken: 'box' } },
+  { id: 'reveal', name: 'As you speak', text: { ...base, value: 'Words come one by one', font: 'Unbounded', size: 72, strokeWidth: 12, highlight: '#7df0c0', spoken: 'show', grow: 0.07 } },
+  { id: 'keywords', name: 'Key words', text: { ...base, value: 'Only what is important', font: 'Rubik', weight: 700, size: 88, strokeWidth: 16, keyColor: '#5dff8f' } },
+  { id: 'fullmix', name: 'Loud', text: { ...base, value: 'Say it really loud', font: 'Russo One', weight: 400, size: 100, upper: true, strokeWidth: 22, highlight: '#ffffff', spoken: 'word', grow: 0.12, keyColor: '#ff4d6d' } }
 ];
+
+export const SPOKEN = [['fill', 'Stay lit'], ['word', 'Color the word'], ['box', 'Box behind the word'], ['show', 'Appear one by one']];
 
 /** Shapes are drawn in a 200 x 200 box around the origin. */
 export const SHAPES = [

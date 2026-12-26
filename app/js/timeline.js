@@ -1,5 +1,7 @@
 // Pure timeline logic: no DOM, no media. Everything here is covered by test/unit.
 
+import { shiftWords } from './words.js';
+
 export const MIN_DUR = 0.1;
 export const EPS = 1e-6;
 export const POSE = ['x', 'y', 'scale', 'rot', 'opacity'];
@@ -164,6 +166,7 @@ export function splitClip(p, c, t) {
   right.start = t;
   right.dur = c.dur - at;
   right.in = c.in + at * c.speed;
+  shiftWords(right, at);
   right.animIn = null;
   right.fadeIn = 0;
   if (c.keyframes.length) {
@@ -192,6 +195,7 @@ export function trimStart(p, c, delta, source) {
   c.dur -= d;
   c.in = source != null ? Math.max(0, c.in + d * c.speed) : 0;
   if (c.track !== 'main') c.start += d;
+  shiftWords(c, d);
   c.keyframes = c.keyframes.map(k => ({ ...k, t: k.t - d })).filter(k => k.t >= -EPS);
   return layout(p);
 }
@@ -292,19 +296,22 @@ export function timecode(t, fps) {
 }
 
 /** Join recognised pieces of words into [{text, start, end}]. A piece that starts with a space starts a word. */
-export function wordsFrom(segments) {
+export function wordsFrom(segments, late = 0) {
   const words = [];
   for (const s of segments) {
-    let word = null;
+    let word = null, space = false;
     s.tokens.forEach((raw, i) => {
-      const token = raw.replace(/\u2581/g, ' '), text = token.trim(), start = s.start + (s.times[i] ?? 0);
+      const token = raw.replace(/\u2581/g, ' '), text = token.trim(), start = s.start + Math.max(0, (s.times[i] ?? 0) - late);
+      // The space before a word is sometimes a token of its own.
+      space ||= token.startsWith(' ');
       if (!text) return;
       const mark = /^[\p{P}\p{S}]+$/u.test(text) && !/^[«„“"(¿¡]/.test(text);
-      if (!word || (token.startsWith(' ') && !mark)) {
+      if (!word || (space && !mark)) {
         if (word) word.end = Math.min(start, word.end + 0.6);
         words.push(word = { text, start, end: start });
       } else word.text += text;
       if (!mark) word.end = start + 0.08;
+      space = /\s$/.test(token);
     });
     if (word) word.end = Math.max(word.end, Math.min(s.end, word.end + 0.6));
   }
@@ -317,8 +324,9 @@ export function captionLines(words, { maxChars = 32, maxGap = 0.7, maxTime = 5 }
   let line = null;
   for (const w of words) {
     const full = line && (line.text.length + w.text.length + 1 > maxChars || w.start - line.end > maxGap || w.end - line.start > maxTime || /[.!?…]$/.test(line.text));
-    if (!line || full) lines.push(line = { ...w });
+    if (!line || full) lines.push(line = { ...w, words: [] });
     else { line.text += ` ${w.text}`; line.end = w.end; }
+    line.words.push({ w: w.text, t: w.start });
   }
   lines.forEach((l, i) => {
     // Hold short lines long enough to read, without running into the next one.

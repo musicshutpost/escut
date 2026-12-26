@@ -84,6 +84,8 @@ try {
   await page.evaluate(t => escut.player.seek(t), (first[1][0] + first[1][1]) / 2);
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(out, '10-captions-made.png') });
+  const heard = await page.evaluate(() => escut.state.p.clips.filter(c => c.type === 'text').map(c => ({ dur: c.dur, count: c.text.value.split(/\s+/).length, times: c.words.map(w => w.t), style: c.text.spoken })));
+  assert.ok(heard.every(c => c.style === 'word' && c.times.length === c.count && c.times.every((t, i) => t >= 0 && t < c.dur && (!i || t >= c.times[i - 1]))), `every word has its time: ${JSON.stringify(heard)}`);
   await page.keyboard.press('Control+z');
   assert.equal((await captions()).length, 0, 'one undo removes the captions');
 

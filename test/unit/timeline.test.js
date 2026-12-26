@@ -142,6 +142,7 @@ test('recognised pieces become words and caption lines', () => {
   ]);
   assert.deepEqual(words.map(w => w.text), ['Привет.', 'Как', 'дела?', "It's", 'fine']);
   close(words[0].start, 1); close(words[3].start, 5);
+  assert.deepEqual(T.wordsFrom([{ start: 0, end: 2, tokens: ['У', ' ', 'лу', 'ко', 'морья', ' ', 'дуб', ' ', '.'], times: [0, 0.1, 0.2, 0.3, 0.4, 0.8, 0.9, 1, 1.1] }]).map(w => w.text), ['У', 'лукоморья', 'дуб.']);
   const lines = T.captionLines(words);
   assert.deepEqual(lines.map(l => l.text), ['Привет.', 'Как дела?', "It's fine"]);
   assert.ok(lines.every((l, i) => l.end > l.start && l.end <= (lines[i + 1]?.start ?? Infinity)));

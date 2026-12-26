@@ -2,8 +2,9 @@ import * as T from './timeline.js';
 import * as A from './actions.js';
 import { $, h, icon } from './dom.js';
 import { assets, findMedia, sceneFrame } from './media.js';
-import { ADJUST, ANIMATIONS, FONTS, LOOKS, TEXT_ANIMATIONS } from './presets.js';
+import { ADJUST, ANIMATIONS, FONTS, LOOKS, SPOKEN, TEXT_ANIMATIONS } from './presets.js';
 import { applyFx } from './fx.js';
+import { bare, keyWords, wordsOf } from './words.js';
 import { fontOf } from './render.js';
 import { begin, commit, edit, preview, selected, state } from './store.js';
 import { clipName } from './timeline-view.js';
@@ -109,8 +110,18 @@ function textPage(c) {
     h('div.row.wide', null, h('label', null, 'Align'), h('div.set', null, ['left', 'center', 'right'].map(a => h('button.soft', { class: t.align === a ? 'on' : '', onclick: () => set('align', a) }, a[0].toUpperCase() + a.slice(1))), h('button.soft', { class: t.upper ? 'on' : '', title: 'Capital letters', onclick: () => set('upper', !t.upper) }, 'AA'))),
     size('Spacing', 'spacing', -10, 60, 1), size('Line height', 'line', 0.7, 2.5, 0.05, { digits: 2 }),
     size('Outline', 'strokeWidth', 0, 60, 1), t.strokeWidth > 0 && color('Outline color', 'stroke-color', t.stroke, v => { now().text.stroke = v; }),
-    size('Shadow', 'shadow', 0, 1, 0.01, { unit: 100 }), toggle('box', 'Box', '#16171a'), toggle('highlight', 'Sing-along', '#ffd23e'),
-    c.group && h('button.soft', { style: { marginTop: '10px' }, onclick: () => edit(p => { for (const x of p.clips) if (x.group === c.group) { x.text = { ...c.text, value: x.text.value }; Object.assign(x, { x: c.x, y: c.y, scale: c.scale }); } }) }, 'Use this style on all captions')
+    size('Shadow', 'shadow', 0, 1, 0.01, { unit: 100 }), toggle('box', 'Box', '#16171a'), toggle('highlight', 'Spoken word', '#ffd23e'),
+    t.highlight && choice('Way', 'text-spoken', SPOKEN, t.spoken || 'fill', v => set('spoken', v)),
+    t.highlight && size('Word growth', 'grow', 0, 0.5, 0.01, { unit: 100 }),
+    t.highlight && !c.words && h('p.note', null, 'Words are spread evenly here. Captions made from speech follow the voice.'),
+    h('div.row.wide', null, h('label', { for: 'has-keyColor' }, 'Key words'), h('div.set', null,
+      h('input', { type: 'checkbox', id: 'has-keyColor', checked: Boolean(t.keyColor), onchange: e => edit(() => { t.keyColor = e.target.checked ? '#5dff8f' : null; if (e.target.checked && !c.keys?.length) c.keys = keyWords(t.value); }) }),
+      t.keyColor && h('input', { type: 'color', 'aria-label': 'Key words color', value: t.keyColor, oninput: e => { begin(); now().text.keyColor = e.target.value; preview(); A.player.requestDraw(); }, onchange: commit }))),
+    t.keyColor && h('div.words', { id: 'key-words' }, [...new Map(wordsOf(t.value).filter(bare).map(w => [bare(w), w]))].map(([k, w]) => {
+      const on = Boolean(c.keys?.includes(k));
+      return h('button.soft', { class: on ? 'on' : '', 'aria-pressed': on, title: on ? 'Stop coloring this word' : 'Color this word', onclick: () => edit(() => { c.keys = on ? c.keys.filter(x => x !== k) : [...(c.keys || []), k]; }) }, w);
+    })),
+    c.group && h('button.soft', { style: { marginTop: '10px' }, onclick: () => edit(p => { for (const x of p.clips) if (x.group === c.group) { x.text = { ...c.text, value: x.text.value }; if (c.text.keyColor && !x.keys) x.keys = keyWords(x.text.value); Object.assign(x, { x: c.x, y: c.y, scale: c.scale }); } }) }, 'Use this style on all captions')
   ];
 }
 const byName = f => FONTS.find(x => x[0] === f)[1];

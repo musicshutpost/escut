@@ -112,5 +112,7 @@ kbd{font:inherit;background:var(--ground);border:1px solid var(--line);border-ra
 .tools li[draggable]{cursor:grab}.tools li.over{outline:2px solid var(--hot);outline-offset:-2px}.tools button,.steps button{min-width:28px;padding:0 7px}.tools small{color:var(--dim)}
 #on-bar{max-height:430px}#spare{max-height:190px}
 .steps li{flex-wrap:wrap;padding-block:5px}.steps label{display:flex;align-items:center;gap:6px;color:var(--dim)}.steps input,.steps select{width:auto;color:var(--ink)}.steps input[type=number]{width:72px}
+.words{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 10px}.words button{height:28px;padding:0 9px}
+#cap-sample canvas{width:100%;aspect-ratio:3.4;object-fit:cover;border-radius:8px;display:block}
 .check{display:flex;align-items:center;gap:8px}p.bad{color:#ff9478;min-height:1.4em;margin:8px 0 0}
 @media(max-width:1200px){main{grid-template-columns:70px 230px minmax(0,1fr) 250px}#transport .time,#transport .side{min-width:0}#transport .side input,#transport .side>svg{display:none}#transport .time em{display:none}}

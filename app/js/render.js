@@ -1,6 +1,7 @@
 // Draws one frame of the project. Preview and export both call drawFrame, so what you see is what you get.
 import { clamp, end, isActive, mainClips, overlap, poseAt, trackClips } from './timeline.js';
 import { byId, EFFECTS, LOOKS, SHAPES } from './presets.js';
+import { bare, wordTimes } from './words.js';
 import { applyFx, hasFx, mix } from './fx.js';
 
 const pool = {};
@@ -40,6 +41,8 @@ function animate(c, local, W, H) {
 }
 
 export const fontOf = t => `${t.weight} ${t.size}px "${t.font}", "Golos Text", sans-serif`;
+/** Room for the current word to grow without touching its neighbours. */
+const roomOf = t => `${t.highlight ? (t.grow || 0) * t.size * 1.6 : 0}px`;
 const measureCtx = document.createElement('canvas').getContext('2d');
 
 /** Text layout in 1080-unit space. */
@@ -47,6 +50,7 @@ function textLayout(t) {
   const g = measureCtx;
   g.font = fontOf(t);
   g.letterSpacing = `${t.spacing}px`;
+  g.wordSpacing = roomOf(t);
   const lines = (t.upper ? t.value.toUpperCase() : t.value).split('\n').map(s => ({ s, w: g.measureText(s).width }));
   const lh = t.size * t.line, pad = t.box ? t.size * 0.32 : t.strokeWidth / 2 + t.size * 0.08;
   return { lines, lh, pad, w: Math.max(t.size * 0.4, ...lines.map(l => l.w)) + pad * 2, h: lines.length * lh + (t.box ? pad : 0) };
@@ -80,6 +84,7 @@ function drawText(g, c, local, u) {
   }
   g.font = fontOf(t);
   g.letterSpacing = `${t.spacing}px`;
+  g.wordSpacing = roomOf(t);
   g.textBaseline = 'middle';
   g.textAlign = 'left';
   g.lineJoin = 'round';
@@ -94,31 +99,69 @@ function drawText(g, c, local, u) {
       visible = Math.min(visible, words.slice(0, n).reduce((s, w) => s + w.length, 0));
     }
   }
-  const sung = t.highlight ? total * clamp(local / c.dur, 0, 1) : 0;
-
-  const pass = (mode, color, before) => l.lines.forEach((line, i) => {
-    const offset = l.lines.slice(0, i).reduce((n, x) => n + x.s.length, 0);
-    const text = line.s.slice(0, Math.max(0, visible - offset));
-    if (!text) return;
-    const x = t.align === 'left' ? -l.w / 2 + l.pad : t.align === 'right' ? l.w / 2 - l.pad - line.w : -line.w / 2;
-    const y = (i - (l.lines.length - 1) / 2) * l.lh + t.size * 0.04;
-    if (before != null) {
-      // Highlight whole words that have been reached.
-      let pos = offset, shown = '';
-      for (const w of text.split(/(?<=\s)/)) { if (pos <= before) shown += w; pos += w.length; }
-      g.fillStyle = color;
-      if (before > offset) g.fillText(shown, x, y);
-      return;
+  // Pieces of text to draw: whole lines, or single words when words look different from each other.
+  const byWord = Boolean(t.highlight || t.keyColor && c.keys?.length), pieces = [];
+  let offset = 0, count = 0;
+  l.lines.forEach((line, i) => {
+    const left = t.align === 'left' ? -l.w / 2 + l.pad : t.align === 'right' ? l.w / 2 - l.pad - line.w : -line.w / 2;
+    const y = (i - (l.lines.length - 1) / 2) * l.lh + t.size * 0.04, text = line.s.slice(0, Math.max(0, visible - offset));
+    offset += line.s.length;
+    if (!byWord) { if (text) pieces.push({ s: text, x: left, y }); return; }
+    let pos = 0;
+    for (const s of line.s.split(/(?<=\s)(?=\S)/)) {
+      const shown = text.slice(pos, pos + s.length).trimEnd(), lead = s.length - s.trimStart().length;
+      if (s.trim()) {
+        if (shown.trim()) pieces.push({ s: shown.trimStart(), x: left + g.measureText(line.s.slice(0, pos + lead)).width, y, w: g.measureText(shown.trimStart()).width - t.spacing, word: count });
+        count++;
+      }
+      pos += s.length;
     }
-    g[mode === 'stroke' ? 'strokeStyle' : 'fillStyle'] = color;
-    g[mode + 'Text'](text, x, y);
   });
+  if (byWord) {
+    const spoken = t.spoken || 'fill', grow = t.grow || 0;
+    const times = t.highlight ? wordTimes(c) : [], keys = new Set(t.keyColor ? c.keys : []);
+    // The last word that has started. The tolerance keeps a frame that lands exactly on a word.
+    let current = -1;
+    times.forEach((at, i) => { if (at <= local + 1e-4) current = i; });
+    for (const q of pieces) {
+      const on = spoken === 'fill' ? q.word <= current : q.word === current;
+      q.color = keys.has(bare(q.s)) ? t.keyColor : t.color;
+      if (!t.highlight) continue;
+      if (spoken === 'show' && q.word > current) q.hidden = true;
+      if (on && spoken === 'box') q.box = t.highlight;
+      else if (on && !(keys.has(bare(q.s)) && spoken !== 'fill')) q.color = t.highlight;
+      if (q.word === current) q.scale = 1 + grow * easeOut(clamp((local - times[current]) / 0.12, 0, 1));
+      q.top = q.word === current;
+    }
+    // The current word can be larger than its place, so it goes on top.
+    pieces.sort((a, b) => (a.top ? 1 : 0) - (b.top ? 1 : 0));
+  }
+
+  const pass = mode => {
+    for (const q of pieces) {
+      if (q.hidden) continue;
+      g[mode === 'stroke' ? 'strokeStyle' : 'fillStyle'] = mode === 'stroke' ? t.stroke : q.color || t.color;
+      if (!(q.scale > 1)) { g[mode + 'Text'](q.s, q.x, q.y); continue; }
+      g.save();
+      g.translate(q.x + q.w / 2, q.y);
+      g.scale(q.scale, q.scale);
+      g[mode + 'Text'](q.s, -q.w / 2, 0);
+      g.restore();
+    }
+  };
+  for (const q of pieces) {
+    if (!q.box) continue;
+    const px = t.size * 0.16, h = t.size * 1.16;
+    g.fillStyle = q.box;
+    g.beginPath();
+    g.roundRect(q.x - px, q.y - h / 2 - t.size * 0.04, q.w + px * 2, h, t.size * 0.18);
+    g.fill();
+  }
 
   if (t.shadow) { g.shadowColor = `rgba(0,0,0,${t.shadow})`; g.shadowBlur = t.size * 0.25 * u; g.shadowOffsetY = t.size * 0.06 * u; }
-  if (t.strokeWidth) { g.lineWidth = t.strokeWidth; pass('stroke', t.stroke); g.shadowColor = 'transparent'; }
-  pass('fill', t.color);
+  if (t.strokeWidth) { g.lineWidth = t.strokeWidth; pass('stroke'); g.shadowColor = 'transparent'; }
+  pass('fill');
   g.shadowColor = 'transparent';
-  if (t.highlight) pass('fill', t.highlight, sung);
 }
 
 function drawShape(g, c, u) {

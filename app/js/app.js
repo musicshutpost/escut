@@ -10,7 +10,7 @@ import { begin, commit, edit, load, mediaChanged, redo, select, state, subscribe
 import { hooks } from './commands.js';
 import { handleKey, renderToolbar, run, updateToolbar } from './toolbar.js';
 import { LANGUAGES, MODELS, recognise, voiceClips } from './speech.js';
-import { buildTabs, renderLibrary } from './library.js';
+import { buildTabs, renderLibrary, styleSample } from './library.js';
 import { renderInspector, updateInspector } from './inspector.js';
 import { buildStage, layoutStage, showTime, updateHandles } from './stage.js';
 import { buildTools, fit, movePlayhead, render as renderTimeline, setZoom, updateTools, view } from './timeline-view.js';
@@ -146,20 +146,23 @@ async function captionsDialog() {
     $('cap-go').disabled = !l;
     if (l) note.textContent = have[l.model] ? 'Works offline. The sound never leaves this computer.' : `The first time, a ${MODELS[l.model].size} MB speech model is downloaded. After that it works offline, and the sound never leaves this computer.`;
   };
+  const sampleBox = h('div', { id: 'cap-sample' }), show = () => sampleBox.replaceChildren(styleSample(byId(TEXT_STYLES, $('cap-style').value), 4));
   const body = h('div.stack', null,
     pick('cap-language', 'Spoken language', [...(last ? [] : [['', 'Choose a language']]), ...LANGUAGES.map(l => [l.id, l.id])], last, explain),
     chosen.length ? pick('cap-source', 'Listen to', [['selected', chosen.length === 1 ? 'Selected clip' : `${chosen.length} selected clips`], ['all', 'All clips with sound']], 'selected') : '',
-    pick('cap-length', 'Line length', [[16, 'Short, 2 to 3 words'], [32, 'Normal'], [44, 'Long']], state.p.h > state.p.w ? 16 : 32),
-    pick('cap-style', 'Style', TEXT_STYLES.map(s => [s.id, s.name]), 'caption'), note);
+    pick('cap-length', 'Line length', [[1, 'One word at a time'], [16, 'Short, 2 to 3 words'], [32, 'Normal'], [44, 'Long']], state.p.h > state.p.w ? 16 : 32),
+    pick('cap-style', 'Style', TEXT_STYLES.map(s => [s.id, s.name]), byId(TEXT_STYLES, remembered('escut.captions'))?.id || 'wordpop', show), sampleBox, note);
   const foot = h('div.foot', null, h('button', { onclick: () => d.close() }, 'Cancel'), h('button.primary', { id: 'cap-go', onclick: start }, 'Create captions'));
   d.oncancel = null;
   d.replaceChildren(h('h1', null, 'Automatic captions'), body, foot);
   if (!d.open) d.showModal();
   explain();
+  show();
 
   async function start() {
     const language = $('cap-language').value, maxChars = +$('cap-length').value, style = byId(TEXT_STYLES, $('cap-style').value), clips = $('cap-source')?.value === 'selected' ? chosen : all;
     remembered('escut.speech', language);
+    remembered('escut.captions', style.id);
     const stop = new AbortController(), bar = h('progress', { max: 1, 'aria-label': 'Progress' }), text = h('p.note', { id: 'cap-progress' }, 'Starting');
     body.replaceChildren(text, bar);
     foot.replaceChildren(h('button.soft', { onclick: () => stop.abort() }, 'Cancel'));
