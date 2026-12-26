@@ -49,7 +49,7 @@ main{display:grid;grid-template-columns:76px minmax(230px,300px) minmax(0,1fr) m
 .empty{padding:22px 14px;border:1.5px dashed var(--line);border-radius:10px;text-align:center;color:var(--dim)}.empty button{margin-top:10px}
 .stack{display:grid;gap:8px}
 
-#stage{display:grid;grid-template-rows:minmax(0,1fr) 42px;background:#101112}
+#stage{display:grid;grid-template-rows:minmax(0,1fr) 42px;background:var(--panel)}
 #view{position:relative;margin:4px 6px;overflow:hidden}
 #canvas{position:absolute;background:#000;box-shadow:0 0 0 1px #000}
 #handles{position:absolute;border:1.5px solid var(--hot);pointer-events:none;transform-origin:center}
