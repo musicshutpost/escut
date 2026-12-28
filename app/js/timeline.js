@@ -87,6 +87,23 @@ export function placeClip(p, clip, kind, start, preferred) {
   return layout(p);
 }
 
+/**
+ * Older versions put sound files dropped from Explorer a million seconds into the project. Bring such clips back,
+ * or drop the lost one when the same file is already in use, so that it does not play over finished work.
+ */
+export function rescueStrayClips(p) {
+  const far = 1e6, stray = p.clips.filter(c => c.track !== 'main' && c.start >= far);
+  const used = new Set(p.clips.filter(c => !stray.includes(c)).map(c => c.mediaId).filter(Boolean));
+  const extra = stray.filter(c => used.has(c.mediaId));
+  p.clips = p.clips.filter(c => !extra.includes(c));
+  for (const c of stray) {
+    if (extra.includes(c)) continue;
+    const { id, kind } = p.tracks.find(t => t.id === c.track);
+    placeClip(p, c, kind, c.start - far, id);
+  }
+  return stray.length;
+}
+
 export function removeClips(p, ids) {
   p.clips = p.clips.filter(c => !ids.includes(c.id));
   return layout(p);

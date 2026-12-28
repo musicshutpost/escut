@@ -14,7 +14,7 @@ import { isRecording, openRecorder, stop as stopRecording } from './recorder.js'
 import { buildTabs, renderLibrary, styleSample } from './library.js';
 import { renderInspector, updateInspector } from './inspector.js';
 import { buildStage, layoutStage, showTime, updateHandles } from './stage.js';
-import { buildTools, fit, movePlayhead, render as renderTimeline, setZoom, updateTools, view } from './timeline-view.js';
+import { buildTools, fit, movePlayhead, render as renderTimeline, setZoom, timeAt, updateTools, view } from './timeline-view.js';
 
 const desktop = window.desktop;
 const player = new Player($('canvas'), () => state.p);
@@ -47,6 +47,7 @@ player.onTime = t => { showTime(t); movePlayhead(t, player.playing); if (!player
 async function openInto(p) {
   player.pause();
   p.tracks.forEach(t => { t.mute ??= false; t.hide ??= false; });
+  T.rescueStrayClips(p);
   T.layout(p);
   load(p);
   player.seek(0);
@@ -220,10 +221,17 @@ addEventListener('drop', async e => {
   if (!hasFiles(e)) return;
   e.preventDefault();
   depth = 0; $('drop').hidden = true;
-  const onTimeline = e.target.closest('#timeline'), files = await desktop.registerPaths([...e.dataTransfer.files].map(f => desktop.pathForFile(f)));
+  // Sound starts where it was dropped, one file after another. Pictures and video go to the end of the main track.
+  const onTimeline = e.target.closest('#timeline');
+  let at = state.p.clips.length ? Math.max(0, timeAt(e.clientX)) : 0;
+  const files = await desktop.registerPaths([...e.dataTransfer.files].map(f => desktop.pathForFile(f)));
   if (!files.length) { toast('Only video, image and audio files can be imported.'); return; }
   const added = await A.importFiles(files);
-  if (onTimeline) for (const m of added) await A.addMedia(m.id, { time: 1e6, track: m.kind === 'audio' ? null : 'main' });
+  if (onTimeline) for (const m of added) {
+    if (m.kind !== 'audio') { await A.addMedia(m.id, { time: Infinity, track: 'main' }); continue; }
+    await A.addMedia(m.id, { time: at });
+    at += m.dur || 0;
+  }
 });
 
 $('file-menu').append(

@@ -148,3 +148,25 @@ test('recognised pieces become words and caption lines', () => {
   assert.ok(lines.every((l, i) => l.end > l.start && l.end <= (lines[i + 1]?.start ?? Infinity)));
   assert.ok(T.captionLines(words, { maxChars: 5 }).length === 5);
 });
+
+test('clips lost a million seconds in come back when a project is opened', () => {
+  const p = three(), sound = T.newClip({ id: 's', dur: 119 }), other = T.newClip({ id: 'o', dur: 5 });
+  T.placeClip(p, other, 'audio', 2);
+  T.placeClip(p, sound, 'audio', 1e6);
+  assert.equal(T.rescueStrayClips(p), 1);
+  close(sound.start, 0);
+  close(other.start, 2);
+  assert.notEqual(sound.track, other.track);
+  close(T.duration(p), 119);
+  assert.equal(T.rescueStrayClips(p), 0);
+});
+
+test('a lost clip is dropped when its file is already used in the project', () => {
+  const p = three();
+  T.placeClip(p, T.newClip({ id: 'piece', mediaId: 'song', dur: 2, in: 3 }), 'audio', 1);
+  T.placeClip(p, T.newClip({ id: 'lost', mediaId: 'song', dur: 119 }), 'audio', 1e6);
+  T.rescueStrayClips(p);
+  assert.equal(T.findClip(p, 'lost'), null);
+  close(T.findClip(p, 'piece').start, 1);
+  close(T.duration(p), 9);
+});

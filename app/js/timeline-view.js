@@ -39,7 +39,7 @@ export function buildTools() {
   });
 }
 
-const timeAt = x => { const s = $('scroller'); return (x - s.getBoundingClientRect().left + s.scrollLeft - HEAD) / view.zoom; };
+export const timeAt = x => { const s = $('scroller'); return (x - s.getBoundingClientRect().left + s.scrollLeft - HEAD) / view.zoom; };
 const trackAt = y => [...document.querySelectorAll('.track')].find(el => { const r = el.getBoundingClientRect(); return y >= r.top && y < r.bottom + 3; })?.dataset.id;
 
 function scrub(e) {
