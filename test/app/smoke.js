@@ -106,6 +106,26 @@ try {
   await shot('2-edit');
   step('import, split, delete, transition and cutout');
 
+  // Sound dropped from Explorer lands under the pointer, not far past the end of the project.
+  const songs = ['one', 'two'].map(n => path.join(temp, `song ${n}.mp3`)), had = await run(() => escut.state.p.clips.length);
+  for (const f of songs) fs.copyFileSync(tone, f);
+  await run(() => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.id = 'test-files'; i.hidden = true; document.body.append(i); });
+  await page.setInputFiles('#test-files', songs);
+  const aim = await run(async () => {
+    const { timeAt } = await import('/js/timeline-view.js'), r = document.querySelector('#scroller').getBoundingClientRect(), x = r.left + r.width / 2, dataTransfer = new DataTransfer(), at = timeAt(x);
+    for (const f of document.querySelector('#test-files').files) dataTransfer.items.add(f);
+    document.querySelector('#tracks').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, clientX: x, clientY: r.top + r.height / 2, dataTransfer }));
+    document.querySelector('#test-files').remove();
+    return at;
+  });
+  await page.waitForFunction(n => escut.state.p.clips.length === n + 2, had);
+  const landed = await run(() => escut.state.p.clips.slice(-2).map(c => [c.start, c.dur]));
+  console.log('  ', aim, JSON.stringify(landed));
+  assert.ok(aim > 0 && Math.abs(landed[0][0] - aim) < 0.01 && Math.abs(landed[1][0] - aim - landed[0][1]) < 0.01, 'dropped sound starts at the pointer, one after another');
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Control+z');
+  assert.equal(await run(() => escut.state.p.clips.length), had);
+  step('sound dropped from Explorer');
+
   // Pointer work on the timeline and on the picture.
   const before = await run(() => escut.timeline.mainClips(escut.state.p)[0].dur);
   const first = await run(() => escut.timeline.mainClips(escut.state.p)[0].id);
